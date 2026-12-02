@@ -14,8 +14,10 @@ window.addEventListener('beforeinstallprompt', (e) => {
   window.__harmonyDeferredInstallPrompt = e;
 });
 
-registerSW({
-  immediate: true,
-});
+if (typeof window !== 'undefined' && window.location.hostname !== 'appassets.androidplatform.net') {
+  registerSW({
+    immediate: true,
+  });
+}
 
 createRoot(document.getElementById('root')!).render(<App />);

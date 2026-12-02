@@ -8,3 +8,8 @@ coverage/
 *.log
 .env*
 !.env.example
+android-native/.gradle/
+android-native/app/build/
+android-native/app/src/main/assets/www/
+*.apk
+

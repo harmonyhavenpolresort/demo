@@ -17,6 +17,7 @@ export function usePWAInstall() {
 
   useEffect(() => {
     const isStandalone =
+      window.location.hostname === 'appassets.androidplatform.net' ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as {standalone?: boolean}).standalone === true;
     setIsInstalled(isStandalone);

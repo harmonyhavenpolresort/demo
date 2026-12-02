@@ -1,0 +1,73 @@
+name: Build Android APK (Harmony Haven)
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Build offline-bundled Harmony Haven web assets for Android
+        env:
+          VITE_BASE_PATH: /www/
+        run: npm run build
+
+      - name: Copy built assets into Android APK assets/www
+        run: |
+          rm -rf android-native/app/src/main/assets/www
+          mkdir -p android-native/app/src/main/assets/www
+          cp -r dist/* android-native/app/src/main/assets/www/
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build Harmony Haven Android APK
+        working-directory: android-native
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: cp android-native/app/build/outputs/apk/debug/app-debug.apk HarmonyHaven-Android.apk
+
+      - name: Upload HarmonyHaven-Android.apk workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HarmonyHaven-Android-APK
+          path: HarmonyHaven-Android.apk
+          retention-days: 90
+
+      - name: Publish direct APK download on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk HarmonyHaven-Android.apk --clobber
+          else
+            gh release create latest-apk HarmonyHaven-Android.apk \
+              --title "Harmony Haven Android App (APK)" \
+              --notes "Direct Android APK installer for Harmony Haven." \
+              --latest
+          fi
