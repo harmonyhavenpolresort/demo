@@ -9,6 +9,7 @@ import {
   parseDmyToIso,
   todayIso,
 } from '../lib/dateUtils';
+import {translateStatus, useLanguage} from '../lib/i18n';
 import type {Booking, BookingFormPayload, BookingStatus, Room} from '../types/booking';
 
 const LOGO_SRC = `${import.meta.env.BASE_URL}assets/aistudio/381344399_1540358480125451_7537977875854717562_n_f34288cd.jpg`;
@@ -46,6 +47,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   onCancel,
   onExpired,
 }) => {
+  const {lang, t} = useLanguage();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [checkInDmy, setCheckInDmy] = useState(isoToDmy(todayIso()));
@@ -241,20 +243,20 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setMessage({text: 'Please enter the guest name.', tone: 'error'});
+      setMessage({text: t.errGuestName, tone: 'error'});
       return;
     }
     if (!ciIso || !coIso) {
-      setMessage({text: 'Please type the dates as DD/MM/YYYY (day / month / year).', tone: 'error'});
+      setMessage({text: t.errDateFormat, tone: 'error'});
       return;
     }
     if (coIso <= ciIso) {
-      setMessage({text: 'Check-out must be after check-in.', tone: 'error'});
+      setMessage({text: t.checkOutAfterCheckIn, tone: 'error'});
       return;
     }
     for (let i = 0; i < blocks.length; i++) {
       if (!blocks[i].room) {
-        setMessage({text: `Please choose a room for Room ${i + 1}.`, tone: 'error'});
+        setMessage({text: t.errChooseRoom(i + 1), tone: 'error'});
         return;
       }
     }
@@ -272,7 +274,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     };
 
     setSaving(true);
-    setMessage({text: 'Saving...', tone: 'info'});
+    setMessage({text: t.savingBtn, tone: 'info'});
     try {
       const res = editingBooking
         ? await submitUpdateBooking(token, editingBooking.id, payload)
@@ -288,7 +290,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         const m = Number(ciIso.slice(5, 7));
         onSaved(y, m, res.message, res.queuedOffline);
       } else {
-        setMessage({text: res.message || 'Could not save booking.', tone: 'error'});
+        setMessage({text: res.message || t.errCouldNotSave, tone: 'error'});
       }
     } finally {
       setSaving(false);
@@ -308,21 +310,20 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             className="mx-auto h-20 w-20 rounded-full border-2 border-[#B08D57]/40 object-cover"
           />
           <h2 className="font-display mt-2 text-2xl font-semibold text-[#3A3A3A]">
-            {editingBooking ? `Edit Booking ${editingBooking.id}` : 'New Booking'}
+            {editingBooking ? t.editBookingTitle(editingBooking.id) : t.newBookingTitle}
           </h2>
         </div>
 
         {editingBooking && editingBooking.rooms.length > 1 && (
           <div className="mt-4 rounded-lg bg-[#F7F1E6] p-3 text-xs leading-relaxed text-[#7A6A45]">
-            This booking has {editingBooking.rooms.length} rooms ({editingBooking.rooms.join(', ')}). Name, phone,
-            special request and deposit apply to all of them. Dates, room, guests and status apply to this room only.
+            {t.multiRoomHint(editingBooking.rooms.length, editingBooking.rooms.join(', '))}
           </div>
         )}
 
         <div className="mt-4 space-y-3.5">
           <div>
             <label htmlFor="guest-name" className="block text-sm font-bold text-[#3A3A3A]">
-              Guest name *
+              {t.guestNameLabel}
             </label>
             <input
               id="guest-name"
@@ -336,7 +337,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
           <div>
             <label htmlFor="guest-phone" className="block text-sm font-bold text-[#3A3A3A]">
-              Telephone
+              {t.telephoneLabel}
             </label>
             <input
               id="guest-phone"
@@ -350,7 +351,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="check-in" className="block text-sm font-bold text-[#3A3A3A]">
-                Check-in *
+                {t.checkInLabel}
               </label>
               <div className="relative mt-1">
                 <input
@@ -367,7 +368,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   type="button"
                   onClick={() => checkInPickerRef.current?.showPicker?.() || checkInPickerRef.current?.click()}
                   className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA]"
-                  aria-label="Pick check-in date"
+                  aria-label={t.checkInLabel}
                 >
                   <Calendar className="h-4 w-4" />
                 </button>
@@ -384,7 +385,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
             <div>
               <label htmlFor="check-out" className="block text-sm font-bold text-[#3A3A3A]">
-                Check-out *
+                {t.checkOutLabel}
               </label>
               <div className="relative mt-1">
                 <input
@@ -401,7 +402,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   type="button"
                   onClick={() => checkOutPickerRef.current?.showPicker?.() || checkOutPickerRef.current?.click()}
                   className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA]"
-                  aria-label="Pick check-out date"
+                  aria-label={t.checkOutLabel}
                 >
                   <Calendar className="h-4 w-4" />
                 </button>
@@ -423,7 +424,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 nights > 0 ? 'bg-[#F7F1E6] text-[#3A3A3A]' : 'bg-[#FCEBE9] text-[#B3261E]'
               }`}
             >
-              {nights > 0 ? `${nights} ${nights === 1 ? 'night' : 'nights'}` : 'Check-out must be after check-in'}
+              {nights > 0 ? t.nightsLabel(nights) : t.checkOutAfterCheckIn}
             </div>
           )}
 
@@ -438,7 +439,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 >
                   <div className="flex items-center gap-1.5 font-bold">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-[#B3261E]" />
-                    <span>Room {b.want} is occupied for the selected dates</span>
+                    <span>{t.roomOccupiedWarning(b.want)}</span>
                   </div>
                   <div className="mt-1 space-y-0.5">
                     {b.busy[b.want].map((c, ci) => (
@@ -456,7 +457,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   key={`none-${idx}`}
                   className="rounded-lg bg-[#FCEBE9] p-3 text-xs font-bold text-[#7A2018]"
                 >
-                  No vacant {b.type} room for the selected dates. Try other dates or another room type.
+                  {t.noVacantOfType(b.type)}
                 </div>
               );
             }
@@ -464,7 +465,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
           })}
 
           <div className="border-t border-[#E4E1DA] pt-3">
-            <div className="font-display text-base font-semibold tracking-wide text-[#3A3A3A]">Rooms</div>
+            <div className="font-display text-base font-semibold tracking-wide text-[#3A3A3A]">{t.roomsHeading}</div>
             <div className="mt-2 space-y-3">
               {blocks.map((b, idx) => {
                 const takenInOtherBlocks = new Set(
@@ -478,7 +479,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                     className="rounded-xl border-2 border-[#E4E1DA] bg-[#FBFAF8] p-3.5 space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-[#3A3A3A]">Room {idx + 1}</span>
+                      <span className="text-sm font-bold text-[#3A3A3A]">{t.roomBlockTitle(idx + 1)}</span>
                       {blocks.length > 1 && !editingBooking && (
                         <button
                           type="button"
@@ -486,29 +487,29 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                           className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#C9C6BF] px-2.5 text-xs font-semibold text-[#8A3D35] hover:bg-[#FCEBE9]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          <span>Remove</span>
+                          <span>{t.removeBtn}</span>
                         </button>
                       )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-[#3A3A3A]">Room type</label>
+                        <label className="block text-xs font-bold text-[#3A3A3A]">{t.roomTypeLabel}</label>
                         <select
                           value={b.type}
                           onChange={(e) => handleBlockTypeChange(idx, e.target.value)}
                           className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none"
                         >
-                          {types.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
+                          {types.map((typeItem) => (
+                            <option key={typeItem} value={typeItem}>
+                              {typeItem}
                             </option>
                           ))}
                         </select>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-[#3A3A3A]">Room no. *</label>
+                        <label className="block text-xs font-bold text-[#3A3A3A]">{t.roomNoLabel}</label>
                         <select
                           value={b.room}
                           onChange={(e) => handleBlockRoomChange(idx, e.target.value)}
@@ -517,18 +518,18 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                           {options.length > 0 ? (
                             options.map((r) => (
                               <option key={r.no} value={r.no}>
-                                {r.no} (max {r.max})
+                                {t.roomMaxOption(r.no, r.max)}
                               </option>
                             ))
                           ) : (
-                            <option value="">{b.loaded ? 'No vacant room' : 'Loading...'}</option>
+                            <option value="">{b.loaded ? t.noVacantRoomOption : t.loadingOption}</option>
                           )}
                         </select>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-[#3A3A3A]">Number of guests</label>
+                      <label className="block text-xs font-bold text-[#3A3A3A]">{t.guestsCountLabel}</label>
                       <input
                         type="number"
                         min={1}
@@ -548,14 +549,14 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B08D57] bg-white px-4 text-sm font-bold text-[#3A3A3A] hover:bg-[#F7F1E6]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Add another room</span>
+                  <span>{t.addAnotherRoom}</span>
                 </button>
               )}
             </div>
           </div>
 
           <div className="border-t border-[#E4E1DA] pt-3 space-y-3">
-            <div className="font-display text-base font-semibold tracking-wide text-[#3A3A3A]">Deposit</div>
+            <div className="font-display text-base font-semibold tracking-wide text-[#3A3A3A]">{t.depositHeading}</div>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -567,7 +568,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 }`}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
-                <span>Not paid</span>
+                <span>{t.notPaidBtn}</span>
               </button>
               <button
                 type="button"
@@ -579,13 +580,13 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 }`}
               >
                 <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Paid</span>
+                <span>{t.paidBtn}</span>
               </button>
             </div>
 
             <div>
               <label htmlFor="dep-amount" className="block text-sm font-bold text-[#3A3A3A]">
-                Deposit amount (MMK)
+                {t.depositAmountLabel}
               </label>
               <input
                 id="dep-amount"
@@ -594,7 +595,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 min={0}
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
-                placeholder="Leave blank if none"
+                placeholder={t.depositAmountPlaceholder}
                 className="font-mono-tabular mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3.5 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
               />
             </div>
@@ -602,7 +603,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             {editingBooking && (
               <div>
                 <label htmlFor="booking-status" className="block text-sm font-bold text-[#3A3A3A]">
-                  Status
+                  {t.statusLabel}
                 </label>
                 <select
                   id="booking-status"
@@ -610,10 +611,10 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   onChange={(e) => setStatus(e.target.value as BookingStatus)}
                   className="mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
                 >
-                  <option value="Pending">Pending</option>
-                  <option value="Confirmed">Confirmed</option>
-                  <option value="Checked-in">Checked-in</option>
-                  <option value="Checked-out">Checked-out</option>
+                  <option value="Pending">{translateStatus('Pending', lang)}</option>
+                  <option value="Confirmed">{translateStatus('Confirmed', lang)}</option>
+                  <option value="Checked-in">{translateStatus('Checked-in', lang)}</option>
+                  <option value="Checked-out">{translateStatus('Checked-out', lang)}</option>
                 </select>
               </div>
             )}
@@ -621,7 +622,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
           <div>
             <label htmlFor="special-request" className="block text-sm font-bold text-[#3A3A3A]">
-              Special request
+              {t.specialRequestLabel}
             </label>
             <textarea
               id="special-request"
@@ -652,12 +653,12 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             className="min-h-[50px] w-full rounded-xl bg-[#3A3A3A] px-5 py-3 text-base font-bold tracking-wide text-white transition-colors hover:bg-[#58585C] disabled:opacity-55"
           >
             {saving
-              ? 'Saving...'
+              ? t.savingBtn
               : editingBooking
-                ? 'Save changes'
+                ? t.saveChangesBtn
                 : blocks.length > 1
-                  ? `Save booking (${blocks.length} rooms)`
-                  : 'Save booking'}
+                  ? t.saveBookingRoomsBtn(blocks.length)
+                  : t.saveBookingBtn}
           </button>
 
           {editingBooking && (
@@ -666,7 +667,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
               onClick={onCancel}
               className="min-h-[46px] w-full rounded-xl border-2 border-[#3A3A3A] bg-white px-5 py-2.5 text-base font-bold text-[#3A3A3A] hover:bg-[#ECEAE5]"
             >
-              Cancel editing
+              {t.cancelEditingBtn}
             </button>
           )}
         </div>

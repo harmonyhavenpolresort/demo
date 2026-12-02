@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useRef} from 'react';
 import {Check, ChevronLeft, ChevronRight, CloudUpload, DoorOpen, KeyRound, X} from 'lucide-react';
 import {DAYS_SHORT, formatIsoDate, MONTHS, todayIso} from '../lib/dateUtils';
+import {useLanguage} from '../lib/i18n';
 import type {Booking, Room} from '../types/booking';
 
 interface CalendarGridProps {
@@ -30,6 +31,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   onQuickBook,
   onOpenSetup,
 }) => {
+  const {t} = useLanguage();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const today = todayIso();
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -64,7 +66,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
           type="button"
           onClick={() => onShiftMonth(-1)}
           className="flex h-[48px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C]"
-          aria-label="Previous month"
+          aria-label={t.prevMonthAria}
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -77,7 +79,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
           type="button"
           onClick={() => onShiftMonth(1)}
           className="flex h-[48px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C]"
-          aria-label="Next month"
+          aria-label={t.nextMonthAria}
         >
           <ChevronRight className="h-5 w-5" />
         </button>
@@ -87,7 +89,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
           onClick={onGoToday}
           className="h-[48px] min-w-[72px] rounded-xl border-2 border-[#3A3A3A] bg-white px-3 text-sm font-bold text-[#3A3A3A] transition-colors hover:bg-[#ECEAE5] whitespace-nowrap shrink-0"
         >
-          Today
+          {t.todayBtn}
         </button>
       </div>
 
@@ -97,60 +99,60 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
           <>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B5483C]" />
-              <span>Deposit not paid</span>
+              <span>{t.legendDepositUnpaid}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#4C7A56]" />
-              <span>Deposit paid</span>
+              <span>{t.legendDepositPaid}</span>
             </span>
             <span className="inline-flex items-center gap-1">
               <KeyRound className="h-3.5 w-3.5 text-[#2F6690]" aria-hidden="true" />
-              <span>Checked in</span>
+              <span>{t.legendCheckedIn}</span>
             </span>
             <span className="inline-flex items-center gap-1">
               <DoorOpen className="h-3.5 w-3.5 text-[#6F6A60]" aria-hidden="true" />
-              <span>Checked out</span>
+              <span>{t.legendCheckedOut}</span>
             </span>
           </>
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#6F6A60]" />
-              <span>Booked</span>
+              <span>{t.legendBooked}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#2F6690]" />
-              <span>Checked in</span>
+              <span>{t.legendCheckedIn}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#A9A59B]" />
-              <span>Checked out</span>
+              <span>{t.legendCheckedOut}</span>
             </span>
           </>
         )}
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-xs border border-[#CFCBC2] bg-[#E6EBE1]" />
-          <span>{isStaff ? 'Vacant (tap to book)' : 'Vacant'}</span>
+          <span>{isStaff ? t.legendVacantTap : t.legendVacant}</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B08D57]" />
-          <span>Today</span>
+          <span>{t.legendToday}</span>
         </span>
       </div>
 
       {/* Room Matrix Grid */}
       {rooms.length === 0 ? (
         <div className="rounded-xl border-t-4 border-[#B08D57] bg-white p-8 text-center shadow-xs">
-          <h3 className="font-display text-lg font-semibold text-[#3A3A3A]">No Rooms Loaded Yet</h3>
+          <h3 className="font-display text-lg font-semibold text-[#3A3A3A]">{t.noRoomsTitle}</h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-[#6F6A60]">
-            Connect your Google Apps Script link once so Harmony Haven can load your rooms and bookings automatically.
+            {t.noRoomsDesc}
           </p>
           <button
             type="button"
             onClick={onOpenSetup}
             className="mt-5 min-h-[44px] rounded-xl bg-[#3A3A3A] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#58585C]"
           >
-            Open Connection Setup
+            {t.openConnectionSetup}
           </button>
         </div>
       ) : (
@@ -162,7 +164,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
             <thead>
               <tr>
                 <th className="font-display sticky top-0 left-0 z-20 min-w-[78px] border-r-2 border-b border-[#C9C6BF] bg-[#3A3A3A] px-2 py-2 text-sm font-normal tracking-widest text-white">
-                  Room
+                  {t.colRoom}
                 </th>
                 {daysArray.map((d) => {
                   const dateIso = formatIsoDate(year, month, d);
@@ -277,7 +279,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
             <tfoot>
               <tr>
                 <th className="sticky left-0 z-10 h-[36px] border-r-2 border-[#C9C6BF] bg-[#FAF9F7] px-2 text-xs font-bold text-[#3A3A3A]">
-                  Vacant
+                  {t.rowVacant}
                 </th>
                 {daysArray.map((d) => {
                   const dateIso = formatIsoDate(year, month, d);

@@ -1,4 +1,5 @@
 import type {Booking, BookingFormPayload, Room, SyncQueueItem} from '../types/booking';
+import {getStoredLanguage, TRANSLATIONS} from './i18n';
 import {
   computeLocalAvailability,
   DEFAULT_APPS_SCRIPT_URL,
@@ -410,6 +411,7 @@ export async function submitAddBooking(
   token: string | null,
   data: BookingFormPayload,
 ): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const t = TRANSLATIONS[getStoredLanguage()];
   const meta = await loadWorkspaceMeta();
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
@@ -418,9 +420,7 @@ export async function submitAddBooking(
     return {
       ok: true,
       queuedOffline: true,
-      message: meta.demoMode
-        ? 'Saved locally & queued for Apps Script sync when connected.'
-        : 'No internet: booking saved locally and queued to auto-sync when online.',
+      message: t.msgOfflineSaved,
     };
   }
 
@@ -432,7 +432,7 @@ export async function submitAddBooking(
         ok: false,
         expired: true,
         queuedOffline: true,
-        message: 'Session expired. Booking saved in offline queue—sign in again to sync.',
+        message: t.msgSessionExpiredQueue,
       };
     }
     if (res.networkError || res.bridgeMissing) {
@@ -440,19 +440,19 @@ export async function submitAddBooking(
       return {
         ok: true,
         queuedOffline: true,
-        message: 'Apps Script unreachable right now. Booking saved locally and queued for auto-sync.',
+        message: t.msgUnreachableSaved,
       };
     }
     return {
       ok: Boolean(res.ok),
-      message: String(res.message || (res.ok ? 'Booking saved to Google Sheet.' : 'Could not save booking.')),
+      message: String(res.message || (res.ok ? t.msgSheetSaved : t.errCouldNotSave)),
     };
   } catch {
     await queueOfflineAddBooking(data);
     return {
       ok: true,
       queuedOffline: true,
-      message: 'Connection interrupted: booking saved locally and queued for auto-sync.',
+      message: t.msgInterruptedSaved,
     };
   }
 }
@@ -462,6 +462,7 @@ export async function submitUpdateBooking(
   id: string,
   data: BookingFormPayload,
 ): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const t = TRANSLATIONS[getStoredLanguage()];
   const meta = await loadWorkspaceMeta();
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
@@ -470,7 +471,7 @@ export async function submitUpdateBooking(
     return {
       ok: true,
       queuedOffline: true,
-      message: 'Changes saved locally and queued for Apps Script auto-sync.',
+      message: t.msgUpdateOffline,
     };
   }
 
@@ -478,19 +479,19 @@ export async function submitUpdateBooking(
     const res = await callAppsScriptBridge('updateBooking', token, {id, data});
     if (res.expired) {
       await queueOfflineUpdateBooking(id, data);
-      return {ok: false, expired: true, queuedOffline: true, message: 'Session expired. Saved to offline queue.'};
+      return {ok: false, expired: true, queuedOffline: true, message: t.msgSessionExpiredQueue};
     }
     if (res.networkError || res.bridgeMissing) {
       await queueOfflineUpdateBooking(id, data);
-      return {ok: true, queuedOffline: true, message: 'Apps Script offline—changes queued for auto-sync.'};
+      return {ok: true, queuedOffline: true, message: t.msgUpdateOffline};
     }
     return {
       ok: Boolean(res.ok),
-      message: String(res.message || (res.ok ? 'Booking updated on Google Sheet.' : 'Update failed.')),
+      message: String(res.message || (res.ok ? t.msgUpdateOnline : t.msgUpdateFailed)),
     };
   } catch {
     await queueOfflineUpdateBooking(id, data);
-    return {ok: true, queuedOffline: true, message: 'Connection lost—changes saved locally and queued.'};
+    return {ok: true, queuedOffline: true, message: t.msgUpdateOffline};
   }
 }
 
@@ -499,31 +500,32 @@ export async function submitRoomStatus(
   id: string,
   actionType: 'checkin' | 'checkout',
 ): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const t = TRANSLATIONS[getStoredLanguage()];
   const meta = await loadWorkspaceMeta();
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
   if (!isOnline || meta.demoMode || id.startsWith('LOCAL-')) {
     await queueOfflineRoomStatus(id, actionType);
-    return {ok: true, queuedOffline: true, message: 'Status updated locally and queued to sync.'};
+    return {ok: true, queuedOffline: true, message: t.msgStatusOffline};
   }
 
   try {
     const res = await callAppsScriptBridge('setRoomStatus', token, {id, actionType});
     if (res.expired) {
       await queueOfflineRoomStatus(id, actionType);
-      return {ok: false, expired: true, queuedOffline: true, message: 'Session expired. Queued locally.'};
+      return {ok: false, expired: true, queuedOffline: true, message: t.msgSessionExpiredQueue};
     }
     if (res.networkError || res.bridgeMissing) {
       await queueOfflineRoomStatus(id, actionType);
-      return {ok: true, queuedOffline: true, message: 'Queued locally for auto-sync.'};
+      return {ok: true, queuedOffline: true, message: t.msgStatusOffline};
     }
     return {
       ok: Boolean(res.ok),
-      message: String(res.message || (res.ok ? 'Room status synced.' : 'Failed to update status.')),
+      message: String(res.message || (res.ok ? t.msgStatusOnline : t.msgStatusFailed)),
     };
   } catch {
     await queueOfflineRoomStatus(id, actionType);
-    return {ok: true, queuedOffline: true, message: 'Status updated offline and queued for sync.'};
+    return {ok: true, queuedOffline: true, message: t.msgStatusOffline};
   }
 }
 
@@ -532,31 +534,32 @@ export async function submitCancelBooking(
   id: string,
   whole: boolean,
 ): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const t = TRANSLATIONS[getStoredLanguage()];
   const meta = await loadWorkspaceMeta();
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
   if (!isOnline || meta.demoMode || id.startsWith('LOCAL-')) {
     await queueOfflineCancelBooking(id, whole);
-    return {ok: true, queuedOffline: true, message: 'Cancellation saved locally and queued for sync.'};
+    return {ok: true, queuedOffline: true, message: t.msgCancelOffline};
   }
 
   try {
     const res = await callAppsScriptBridge('cancelBooking', token, {id, whole});
     if (res.expired) {
       await queueOfflineCancelBooking(id, whole);
-      return {ok: false, expired: true, queuedOffline: true, message: 'Session expired. Queued locally.'};
+      return {ok: false, expired: true, queuedOffline: true, message: t.msgSessionExpiredQueue};
     }
     if (res.networkError || res.bridgeMissing) {
       await queueOfflineCancelBooking(id, whole);
-      return {ok: true, queuedOffline: true, message: 'Cancellation queued for auto-sync.'};
+      return {ok: true, queuedOffline: true, message: t.msgCancelOffline};
     }
     return {
       ok: Boolean(res.ok),
-      message: String(res.message || (res.ok ? 'Booking cancelled on Google Sheet.' : 'Cancel failed.')),
+      message: String(res.message || (res.ok ? t.msgCancelOnline : t.msgCancelFailed)),
     };
   } catch {
     await queueOfflineCancelBooking(id, whole);
-    return {ok: true, queuedOffline: true, message: 'Cancelled offline and queued for sync.'};
+    return {ok: true, queuedOffline: true, message: t.msgCancelOffline};
   }
 }
 

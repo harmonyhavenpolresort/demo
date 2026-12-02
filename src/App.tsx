@@ -25,6 +25,7 @@ import {
   saveSession,
   saveWorkspaceMeta,
 } from './lib/offlineDb';
+import {useLanguage} from './lib/i18n';
 import type {Booking, Room, SessionInfo} from './types/booking';
 
 const LOGO_SRC = `${import.meta.env.BASE_URL}assets/aistudio/381344399_1540358480125451_7537977875854717562_n_f34288cd.jpg`;
@@ -33,6 +34,7 @@ type ActiveView = 'login' | 'calendar' | 'form';
 
 export default function App() {
   const isOnline = useOnlineStatus();
+  const {lang, setLang, t} = useLanguage();
   const now = new Date();
 
   const [booting, setBooting] = useState(true);
@@ -91,14 +93,14 @@ export default function App() {
         await saveSession(null);
         setSession(null);
         setActiveView('login');
-        setLoginNotice('Your login has ended. Please sign in again.');
+        setLoginNotice(t.sessionExpired);
         return;
       }
       setBookings(res.bookings);
       setShowDeposit(res.showDeposit);
       setCanStatus(res.canStatus);
     },
-    [],
+    [t.sessionExpired],
   );
 
   const enterWorkspace = useCallback(
@@ -118,7 +120,7 @@ export default function App() {
         await saveSession(null);
         setSession(null);
         setActiveView('login');
-        setLoginNotice('Your login has ended. Please sign in again.');
+        setLoginNotice(t.sessionExpired);
         return;
       }
       setRooms(formRes.rooms);
@@ -127,7 +129,7 @@ export default function App() {
       const q = await getSyncQueue();
       setPendingCount(q.length);
     },
-    [loadMonthData, month, reloadLocalCache, year],
+    [loadMonthData, month, reloadLocalCache, t.sessionExpired, year],
   );
 
   useEffect(() => {
@@ -191,9 +193,7 @@ export default function App() {
       if (summary.syncedCount > 0 || summary.rejectedItems.length > 0) {
         await loadMonthData(year, month, session);
         if (summary.syncedCount > 0) {
-          setAutoNotice(
-            `Uploaded ${summary.syncedCount} saved ${summary.syncedCount === 1 ? 'change' : 'changes'} to Apps Script.`,
-          );
+          setAutoNotice(t.uploadedNotice(summary.syncedCount));
           setTimeout(() => setAutoNotice(null), 3500);
         }
         return;
@@ -202,7 +202,7 @@ export default function App() {
 
     // Also auto-refresh latest calendar bookings silently from Apps Script
     await loadMonthData(year, month, session);
-  }, [loadMonthData, month, reloadLocalCache, session, year]);
+  }, [loadMonthData, month, reloadLocalCache, session, t, year]);
 
   // Auto-upload & auto-update whenever internet returns, app regains focus, or every 30s online
   useEffect(() => {
@@ -275,7 +275,7 @@ export default function App() {
     const res = await submitRoomStatus(session?.token ?? null, bookingId, actionType);
     if (res.expired && !res.queuedOffline) {
       await handleLogout();
-      setLoginNotice('Your login has ended. Please sign in again.');
+      setLoginNotice(t.sessionExpired);
       return;
     }
     setSelectedBooking(null);
@@ -291,7 +291,7 @@ export default function App() {
     const res = await submitCancelBooking(session?.token ?? null, bookingId, whole);
     if (res.expired && !res.queuedOffline) {
       await handleLogout();
-      setLoginNotice('Your login has ended. Please sign in again.');
+      setLoginNotice(t.sessionExpired);
       return;
     }
     setSelectedBooking(null);
@@ -307,22 +307,24 @@ export default function App() {
     <div className="min-h-screen bg-[#F2F1EE] pb-20 text-[#2B2B2B] md:pb-8">
       {/* Harmony Haven Header matching Apps Script (#3A3A3A + #B08D57 gold bottom line) */}
       <header className="pt-safe sticky top-0 z-30 border-b-[3px] border-[#B08D57] bg-[#3A3A3A] text-white">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:flex-nowrap sm:gap-4 sm:px-6">
           <button
             type="button"
             onClick={() => setActiveView(session ? 'calendar' : 'login')}
-            className="flex items-center gap-3 text-left shrink-0"
+            className="flex items-center gap-2.5 text-left shrink-0 sm:gap-3"
           >
             <img
               src={LOGO_SRC}
               alt="Harmony Haven"
-              className="h-11 w-11 rounded-full border border-[#B08D57]/60 object-cover shrink-0"
+              className="h-9 w-9 rounded-full border border-[#B08D57]/60 object-cover shrink-0 sm:h-11 sm:w-11"
             />
             <div>
-              <div className="font-display text-base leading-tight font-normal tracking-[0.2em] text-white sm:text-lg whitespace-nowrap">
+              <div className="font-display text-sm leading-tight font-normal tracking-[0.14em] text-white sm:text-lg sm:tracking-[0.2em] whitespace-nowrap">
                 HARMONY HAVEN
               </div>
-              <div className="text-[11px] tracking-[0.22em] text-white/75 uppercase">Booking</div>
+              <div className="text-[10px] tracking-[0.16em] text-white/75 uppercase sm:text-[11px] sm:tracking-[0.22em]">
+                {t.brandSubtitle}
+              </div>
             </div>
           </button>
 
@@ -337,7 +339,7 @@ export default function App() {
                     : 'border-transparent text-white/70 hover:text-white'
                 }`}
               >
-                Calendar
+                {t.navCalendar}
               </button>
               {isStaff && (
                 <button
@@ -353,25 +355,49 @@ export default function App() {
                       : 'border-transparent text-white/70 hover:text-white'
                   }`}
                 >
-                  New Booking
+                  {t.navNewBooking}
                 </button>
               )}
             </nav>
           )}
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2.5">
+            <div
+              role="group"
+              aria-label="Language"
+              className="inline-flex overflow-hidden rounded-lg border border-white/30 bg-[#2E2E2E]"
+            >
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`min-h-[34px] px-2 text-[11px] font-bold transition-colors sm:px-2.5 sm:text-xs ${
+                  lang === 'en' ? 'bg-[#B08D57] text-white' : 'text-white/75 hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('my')}
+                className={`min-h-[34px] px-2 text-[11px] font-bold transition-colors sm:px-2.5 sm:text-xs whitespace-nowrap ${
+                  lang === 'my' ? 'bg-[#B08D57] text-white' : 'text-white/75 hover:text-white'
+                }`}
+              >
+                မြန်မာ
+              </button>
+            </div>
             <PWAInstallButton />
             {session && (
               <div className="text-right text-xs leading-snug text-[#E8E6E1]">
                 <div className="hidden sm:block font-medium">
-                  {isStaff ? session.name : 'View only'}
+                  {isStaff ? session.name : t.viewOnly}
                 </div>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex min-h-[36px] items-center rounded-md border border-white/55 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 whitespace-nowrap"
+                  className="inline-flex min-h-[36px] items-center rounded-md border border-white/55 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/10 whitespace-nowrap sm:px-3"
                 >
-                  Log out
+                  {t.logout}
                 </button>
               </div>
             )}
@@ -386,15 +412,12 @@ export default function App() {
             {!isOnline ? (
               <>
                 <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#B08D57]" aria-hidden="true" />
-                <span>
-                  Offline — you can keep using Harmony Haven. All changes will upload automatically when internet
-                  returns.
-                </span>
+                <span>{t.offlineBanner}</span>
               </>
             ) : autoNotice ? (
               <span>{autoNotice}</span>
             ) : (
-              <span>Uploading {pendingCount} saved change(s) automatically...</span>
+              <span>{t.uploadingBanner(pendingCount)}</span>
             )}
           </div>
         </div>
@@ -407,7 +430,7 @@ export default function App() {
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B3261E]" aria-hidden="true" />
               <div className="space-y-1">
-                <div className="font-bold">Could not sync an offline change — please review and re-book if needed:</div>
+                <div className="font-bold">{t.syncConflictTitle}</div>
                 {syncWarnings.map((w, idx) => (
                   <div key={`${w.summary}-${idx}`}>
                     <span className="font-semibold">{w.summary}</span> — {w.reason}
@@ -431,7 +454,7 @@ export default function App() {
       <main>
         {booting ? (
           <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-[#6F6A60]">
-            Loading Harmony Haven...
+            {t.loadingApp}
           </div>
         ) : activeView === 'login' ? (
           <LoginView
@@ -505,7 +528,7 @@ export default function App() {
             }`}
           >
             <CalendarDays className="mb-0.5 h-5 w-5" aria-hidden="true" />
-            <span>Calendar</span>
+            <span>{t.navCalendar}</span>
           </button>
 
           {isStaff && (
@@ -523,7 +546,7 @@ export default function App() {
               }`}
             >
               <PlusCircle className="mb-0.5 h-5 w-5" aria-hidden="true" />
-              <span>New Booking</span>
+              <span>{t.navNewBooking}</span>
             </button>
           )}
         </nav>

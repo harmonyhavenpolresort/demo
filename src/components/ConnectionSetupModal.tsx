@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Check, Copy, X} from 'lucide-react';
 import {APPS_SCRIPT_DOPOST_BRIDGE} from '../lib/appscriptBridgeCode';
 import {probeAppsScriptConnection} from '../lib/appscriptClient';
+import {useLanguage} from '../lib/i18n';
 import {DEFAULT_APPS_SCRIPT_URL, saveWorkspaceMeta} from '../lib/offlineDb';
 
 interface ConnectionSetupModalProps {
@@ -17,6 +18,7 @@ export const ConnectionSetupModal: React.FC<ConnectionSetupModalProps> = ({
   onClose,
   onScriptUrlSaved,
 }) => {
+  const {t} = useLanguage();
   const [urlInput, setUrlInput] = useState(scriptUrl || DEFAULT_APPS_SCRIPT_URL);
   const [checking, setChecking] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ok: boolean; text: string} | null>(null);
@@ -35,13 +37,13 @@ export const ConnectionSetupModal: React.FC<ConnectionSetupModalProps> = ({
       setStatusMsg({
         ok: res.bridgeInstalled,
         text: res.bridgeInstalled
-          ? 'Connected! Your Apps Script now works automatically online & offline.'
-          : res.message || 'Paste the code below into your Apps Script Code.gs and deploy a new version.',
+          ? t.setupConnectedOk
+          : res.message || t.setupFallbackMsg,
       });
     } catch (err) {
       setStatusMsg({
         ok: false,
-        text: err instanceof Error ? err.message : 'Could not reach Apps Script.',
+        text: err instanceof Error ? err.message : t.setupReachError,
       });
     } finally {
       setChecking(false);
@@ -66,17 +68,17 @@ export const ConnectionSetupModal: React.FC<ConnectionSetupModalProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-display text-xl font-semibold text-[#3A3A3A]">
-              One-Time Apps Script Connection
+              {t.setupTitle}
             </h3>
             <p className="mt-1 text-xs text-[#6F6A60]">
-              Once added, everything updates and uploads automatically in the background.
+              {t.setupSubtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-[#6F6A60] hover:bg-[#F2F1EE]"
-            aria-label="Close setup"
+            aria-label={t.closeBtn}
           >
             <X className="h-5 w-5" />
           </button>
@@ -84,27 +86,27 @@ export const ConnectionSetupModal: React.FC<ConnectionSetupModalProps> = ({
 
         <ol className="mt-4 space-y-2 text-sm text-[#3A3A3A]">
           <li>
-            <strong>1.</strong> Open your Google Sheet → <strong>Extensions</strong> → <strong>Apps Script</strong>.
+            <strong>1.</strong> {t.setupStep1}
           </li>
           <li>
-            <strong>2.</strong> Scroll to the bottom of <code className="rounded bg-[#F2F1EE] px-1">Code.gs</code> and
-            paste the code below.
+            <strong>2.</strong> {t.setupStep2Before}{' '}
+            <code className="rounded bg-[#F2F1EE] px-1">Code.gs</code> {t.setupStep2After}
           </li>
           <li>
-            <strong>3.</strong> Click <strong>Deploy → Manage deployments → Edit → New version → Deploy</strong>.
+            <strong>3.</strong> {t.setupStep3}
           </li>
         </ol>
 
         <div className="mt-4 rounded-xl border border-[#DAD8D3] bg-[#FBFAF8] p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#3A3A3A]">Apps Script Code</span>
+            <span className="text-xs font-bold text-[#3A3A3A]">{t.setupCodeLabel}</span>
             <button
               type="button"
               onClick={handleCopy}
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#3A3A3A] px-3 text-xs font-bold text-white hover:bg-[#58585C]"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy Code'}</span>
+              <span>{copied ? t.copiedBtn : t.copyCodeBtn}</span>
             </button>
           </div>
           <pre className="font-mono-tabular mt-2.5 max-h-56 overflow-auto rounded-lg bg-[#2B2B2B] p-3 text-[11px] leading-relaxed text-[#F2F1EE]">
@@ -113,7 +115,7 @@ export const ConnectionSetupModal: React.FC<ConnectionSetupModalProps> = ({
         </div>
 
         <div className="mt-4 space-y-2">
-          <label className="block text-xs font-bold text-[#3A3A3A]">Apps Script Web App Link</label>
+          <label className="block text-xs font-bold text-[#3A3A3A]">{t.setupLinkLabel}</label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               type="url"
@@ -127,7 +129,7 @@ export const ConnectionSetupModal: React.FC<ConnectionSetupModalProps> = ({
               onClick={handleTestAndSave}
               className="min-h-[42px] rounded-xl bg-[#4C7A56] px-4 text-xs font-bold text-white hover:opacity-90 disabled:opacity-60 whitespace-nowrap"
             >
-              {checking ? 'Checking...' : 'Test Connection'}
+              {checking ? t.checkingBtn : t.testConnectionBtn}
             </button>
           </div>
           {statusMsg && (

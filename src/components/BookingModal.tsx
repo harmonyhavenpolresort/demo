@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {Check, CloudUpload, DoorOpen, KeyRound, X} from 'lucide-react';
 import {formatMmk, isoToDmy, todayIso} from '../lib/dateUtils';
+import {translateStatus, useLanguage} from '../lib/i18n';
 import type {Booking} from '../types/booking';
 
 interface BookingModalProps {
@@ -24,6 +25,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   onStatusAction,
   onCancelAction,
 }) => {
+  const {lang, t} = useLanguage();
   const [confirmStep, setConfirmStep] = useState<'checkin' | 'checkout' | 'cancelOne' | 'cancelAll' | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -79,14 +81,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         {booking.pendingSync && (
           <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-[#F7F1E6] px-3 py-2 text-xs font-semibold text-[#7A6A45]">
             <CloudUpload className="h-4 w-4 shrink-0 text-[#B08D57]" aria-hidden="true" />
-            <span>Saved on this device — will auto-upload when internet is back.</span>
+            <span>{t.pendingSyncNote}</span>
           </div>
         )}
 
         <div className="mt-3 space-y-2.5 text-[16px] text-[#2B2B2B]">
           {showDeposit && booking.deposit && (
             <div>
-              <span className="block text-[13px] text-[#888888]">Deposit</span>
+              <span className="block text-[13px] text-[#888888]">{t.modalDeposit}</span>
               <div className="mt-0.5 flex items-center gap-2">
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-bold text-white ${
@@ -94,7 +96,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   }`}
                 >
                   {isPaid ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                  {isPaid ? 'Paid' : 'Not paid'}
+                  {isPaid ? t.paidBtn : t.notPaidBtn}
                 </span>
                 {isStaff && booking.depositAmount !== '' && (
                   <span className="font-mono-tabular text-sm font-semibold text-[#3A3A3A]">
@@ -106,7 +108,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           )}
 
           <div>
-            <span className="block text-[13px] text-[#888888]">Room</span>
+            <span className="block text-[13px] text-[#888888]">{t.modalRoom}</span>
             <div>
               {booking.room} ({booking.type})
             </div>
@@ -114,20 +116,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
           {isStaff && hasMultipleRooms && (
             <div>
-              <span className="block text-[13px] text-[#888888]">All rooms in this booking</span>
+              <span className="block text-[13px] text-[#888888]">{t.modalAllRooms}</span>
               <div className="font-mono-tabular">{booking.rooms.join(', ')}</div>
             </div>
           )}
 
           <div>
-            <span className="block text-[13px] text-[#888888]">Check-in / Check-out date</span>
+            <span className="block text-[13px] text-[#888888]">{t.modalDates}</span>
             <div className="font-mono-tabular">
               {isoToDmy(booking.ci)} → {isoToDmy(booking.co)}
             </div>
           </div>
 
           <div>
-            <span className="block text-[13px] text-[#888888]">Telephone</span>
+            <span className="block text-[13px] text-[#888888]">{t.modalTelephone}</span>
             {booking.phone ? (
               <a
                 href={`tel:${booking.phone}`}
@@ -141,27 +143,27 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           </div>
 
           <div>
-            <span className="block text-[13px] text-[#888888]">Special request</span>
+            <span className="block text-[13px] text-[#888888]">{t.modalSpecialRequest}</span>
             <div>{booking.request || '-'}</div>
           </div>
 
           {isStaff ? (
             <>
               <div>
-                <span className="block text-[13px] text-[#888888]">Guests in this room</span>
+                <span className="block text-[13px] text-[#888888]">{t.modalGuestsInRoom}</span>
                 <div className="font-mono-tabular">{booking.guests}</div>
               </div>
               <div>
-                <span className="block text-[13px] text-[#888888]">Status / Booking ID</span>
+                <span className="block text-[13px] text-[#888888]">{t.modalStatusAndId}</span>
                 <div>
-                  {booking.status} / <span className="font-mono-tabular text-sm">{booking.id}</span>
+                  {translateStatus(booking.status, lang)} / <span className="font-mono-tabular text-sm">{booking.id}</span>
                 </div>
               </div>
             </>
           ) : (
             <div>
-              <span className="block text-[13px] text-[#888888]">Status</span>
-              <div>{booking.status}</div>
+              <span className="block text-[13px] text-[#888888]">{t.modalStatus}</span>
+              <div>{translateStatus(booking.status, lang)}</div>
             </div>
           )}
         </div>
@@ -177,10 +179,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               <span>
                 {!canCheckInFuture
-                  ? `Check-in is on ${isoToDmy(booking.ci)}`
+                  ? t.checkInIsOn(isoToDmy(booking.ci))
                   : confirmStep === 'checkin'
-                    ? 'Tap again to confirm'
-                    : 'Check in'}
+                    ? t.tapAgainConfirm
+                    : t.checkInBtn}
               </span>
             </button>
           )}
@@ -193,7 +195,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               className="col-span-2 flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#2F6690] px-4 py-2.5 text-[15px] font-bold text-white hover:opacity-90 disabled:opacity-55"
             >
               <DoorOpen className="h-4 w-4" aria-hidden="true" />
-              <span>{confirmStep === 'checkout' ? 'Tap again to confirm' : 'Check out'}</span>
+              <span>{confirmStep === 'checkout' ? t.tapAgainConfirm : t.checkOutBtn}</span>
             </button>
           )}
 
@@ -205,7 +207,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 onClick={() => onEdit(booking)}
                 className="min-h-[46px] rounded-xl bg-[#3A3A3A] px-3 py-2.5 text-[15px] font-bold text-white hover:bg-[#58585C]"
               >
-                Edit
+                {t.editBtn}
               </button>
               <button
                 type="button"
@@ -213,7 +215,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 onClick={onClose}
                 className="min-h-[46px] rounded-xl bg-[#ECEAE5] px-3 py-2.5 text-[15px] font-bold text-[#3A3A3A] hover:bg-[#DFDDD7]"
               >
-                Close
+                {t.closeBtn}
               </button>
               <button
                 type="button"
@@ -224,10 +226,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 } min-h-[46px] rounded-xl bg-[#B3261E] px-3 py-2.5 text-[15px] font-bold text-white hover:opacity-90 disabled:opacity-55`}
               >
                 {confirmStep === 'cancelOne'
-                  ? 'Tap again to confirm'
+                  ? t.tapAgainConfirm
                   : hasMultipleRooms
-                    ? 'Cancel this room'
-                    : 'Cancel booking'}
+                    ? t.cancelThisRoomBtn
+                    : t.cancelBookingBtn}
               </button>
               {hasMultipleRooms && (
                 <button
@@ -237,8 +239,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   className="min-h-[46px] rounded-xl bg-[#B3261E] px-3 py-2.5 text-[15px] font-bold text-white hover:opacity-90 disabled:opacity-55"
                 >
                   {confirmStep === 'cancelAll'
-                    ? 'Tap again to confirm'
-                    : `Cancel all ${booking.rooms.length} rooms`}
+                    ? t.tapAgainConfirm
+                    : t.cancelAllRoomsBtn(booking.rooms.length)}
                 </button>
               )}
             </>
@@ -249,7 +251,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               onClick={onClose}
               className="col-span-2 min-h-[46px] rounded-xl bg-[#ECEAE5] px-3 py-2.5 text-[15px] font-bold text-[#3A3A3A] hover:bg-[#DFDDD7]"
             >
-              Close
+              {t.closeBtn}
             </button>
           )}
         </div>

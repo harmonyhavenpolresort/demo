@@ -2,8 +2,8 @@
 
 @layer base {
   :root {
-    --font-display: Georgia, 'Fraunces', 'Times New Roman', serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-display: Georgia, 'Fraunces', 'Times New Roman', 'Pyidaungsu', 'Noto Sans Myanmar', serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Pyidaungsu', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
     --ink: #3A3A3A;

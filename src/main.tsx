@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
+import {LanguageProvider} from './lib/i18n.tsx';
 import './index.css';
 
 declare global {
@@ -20,4 +21,8 @@ if (typeof window !== 'undefined' && window.location.hostname !== 'appassets.and
   });
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <LanguageProvider>
+    <App />
+  </LanguageProvider>,
+);
