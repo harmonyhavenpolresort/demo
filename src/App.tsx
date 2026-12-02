@@ -20,6 +20,7 @@ import {
   DEFAULT_APPS_SCRIPT_URL,
   getAllBookings,
   getSyncQueue,
+  loadSavedLogin,
   loadSession,
   loadWorkspaceMeta,
   saveSession,
@@ -78,6 +79,33 @@ export default function App() {
     return {meta, localBookings, localQueue};
   }, []);
 
+  const trySilentRelogin = useCallback(async (role?: 'staff' | 'viewer'): Promise<SessionInfo | null> => {
+    if (role === 'viewer' || (typeof navigator !== 'undefined' && !navigator.onLine)) return null;
+    const savedLogin = await loadSavedLogin();
+    if (!savedLogin?.username || !savedLogin?.password) return null;
+    try {
+      const res = await callAppsScriptBridge('login', null, {
+        username: savedLogin.username,
+        password: savedLogin.password,
+      });
+      if (res.ok && typeof res.token === 'string') {
+        const refreshed: SessionInfo = {
+          token: res.token,
+          role: 'staff',
+          name: String(res.name || savedLogin.username),
+          username: savedLogin.username,
+          cachedAt: Date.now(),
+        };
+        await saveSession(refreshed);
+        setSession(refreshed);
+        return refreshed;
+      }
+    } catch {
+      // ignore network/error and let normal flow handle it
+    }
+    return null;
+  }, []);
+
   const loadMonthData = useCallback(
     async (targetYear: number, targetMonth: number, activeSession: SessionInfo | null) => {
       if (!activeSession) return;
@@ -88,7 +116,13 @@ export default function App() {
         return;
       }
 
-      const res = await fetchBookingsWithCache(targetYear, targetMonth, activeSession.token);
+      let res = await fetchBookingsWithCache(targetYear, targetMonth, activeSession.token);
+      if (res.expired) {
+        const refreshed = await trySilentRelogin(activeSession.role);
+        if (refreshed) {
+          res = await fetchBookingsWithCache(targetYear, targetMonth, refreshed.token);
+        }
+      }
       if (res.expired) {
         await saveSession(null);
         setSession(null);
@@ -100,7 +134,7 @@ export default function App() {
       setShowDeposit(res.showDeposit);
       setCanStatus(res.canStatus);
     },
-    [t.sessionExpired],
+    [t.sessionExpired, trySilentRelogin],
   );
 
   const enterWorkspace = useCallback(
@@ -115,7 +149,15 @@ export default function App() {
         return;
       }
 
-      const formRes = await fetchFormDataWithCache(nextSession.token);
+      let currentSession = nextSession;
+      let formRes = await fetchFormDataWithCache(currentSession.token);
+      if (formRes.expired) {
+        const refreshed = await trySilentRelogin(currentSession.role);
+        if (refreshed) {
+          currentSession = refreshed;
+          formRes = await fetchFormDataWithCache(refreshed.token);
+        }
+      }
       if (formRes.expired) {
         await saveSession(null);
         setSession(null);
@@ -125,11 +167,11 @@ export default function App() {
       }
       setRooms(formRes.rooms);
       setTypes(formRes.types);
-      await loadMonthData(year, month, nextSession);
+      await loadMonthData(year, month, currentSession);
       const q = await getSyncQueue();
       setPendingCount(q.length);
     },
-    [loadMonthData, month, reloadLocalCache, t.sessionExpired, year],
+    [loadMonthData, month, reloadLocalCache, t.sessionExpired, trySilentRelogin, year],
   );
 
   useEffect(() => {
@@ -159,9 +201,15 @@ export default function App() {
               setSession(savedSession);
               setActiveView('calendar');
             } else {
-              await saveSession(null);
-              setSession(null);
-              setActiveView('login');
+              const refreshed = await trySilentRelogin(savedSession.role);
+              if (cancelled) return;
+              if (refreshed) {
+                await enterWorkspace(refreshed);
+              } else {
+                await saveSession(null);
+                setSession(null);
+                setActiveView('login');
+              }
             }
           } catch {
             setSession(savedSession);
@@ -183,15 +231,23 @@ export default function App() {
     const meta = await loadWorkspaceMeta();
     if (meta.demoMode) return;
 
+    let activeSession = session;
     const pending = await getSyncQueue();
     if (pending.length > 0) {
-      const summary = await syncPendingQueue(session.token);
+      let summary = await syncPendingQueue(activeSession.token);
+      if (summary.expired) {
+        const refreshed = await trySilentRelogin(activeSession.role);
+        if (refreshed) {
+          activeSession = refreshed;
+          summary = await syncPendingQueue(refreshed.token);
+        }
+      }
       await reloadLocalCache();
       if (summary.rejectedItems.length > 0) {
         setSyncWarnings((prev) => [...prev, ...summary.rejectedItems]);
       }
       if (summary.syncedCount > 0 || summary.rejectedItems.length > 0) {
-        await loadMonthData(year, month, session);
+        await loadMonthData(year, month, activeSession);
         if (summary.syncedCount > 0) {
           setAutoNotice(t.uploadedNotice(summary.syncedCount));
           setTimeout(() => setAutoNotice(null), 3500);
@@ -201,8 +257,8 @@ export default function App() {
     }
 
     // Also auto-refresh latest calendar bookings silently from Apps Script
-    await loadMonthData(year, month, session);
-  }, [loadMonthData, month, reloadLocalCache, session, t, year]);
+    await loadMonthData(year, month, activeSession);
+  }, [loadMonthData, month, reloadLocalCache, session, t, trySilentRelogin, year]);
 
   // Auto-upload & auto-update whenever internet returns, app regains focus, or every 30s online
   useEffect(() => {

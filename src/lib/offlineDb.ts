@@ -72,6 +72,27 @@ export async function saveSession(session: SessionInfo | null): Promise<void> {
   return setMetaValue('session', session);
 }
 
+export interface SavedLoginCredentials {
+  username: string;
+  password: string;
+  savedAt: number;
+}
+
+export async function loadSavedLogin(): Promise<SavedLoginCredentials | null> {
+  return getMetaValue<SavedLoginCredentials>('saved_login');
+}
+
+export async function saveLoginCredentials(creds: {username: string; password: string} | null): Promise<void> {
+  if (!creds) {
+    return setMetaValue('saved_login', null);
+  }
+  return setMetaValue<SavedLoginCredentials>('saved_login', {
+    username: creds.username,
+    password: creds.password,
+    savedAt: Date.now(),
+  });
+}
+
 export async function loadWorkspaceMeta(): Promise<CachedWorkspaceMeta> {
   const meta = await getMetaValue<CachedWorkspaceMeta>('workspace');
   return (

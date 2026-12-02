@@ -1,6 +1,7 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Eye, EyeOff, KeyRound, Lock, WifiOff} from 'lucide-react';
 import {callAppsScriptBridge} from '../lib/appscriptClient';
+import {loadSavedLogin, saveLoginCredentials} from '../lib/offlineDb';
 import {useLanguage} from '../lib/i18n';
 import type {SessionInfo} from '../types/booking';
 
@@ -28,6 +29,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const {t} = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPw, setShowPw] = useState(false);
   const [passcode, setPasscode] = useState('');
   const [loadingStaff, setLoadingStaff] = useState(false);
@@ -35,6 +37,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [staffMessage, setStaffMessage] = useState(initialMessage);
   const [viewerMessage, setViewerMessage] = useState('');
   const [bridgeMissingHint, setBridgeMissingHint] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const saved = await loadSavedLogin();
+      if (cancelled || !saved) return;
+      setUsername((prev) => prev || saved.username);
+      setPassword((prev) => prev || saved.password);
+      setRememberMe(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleStaffLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +79,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         return;
       }
       if (res.ok && typeof res.token === 'string') {
+        await saveLoginCredentials(rememberMe ? {username: username.trim(), password} : null);
         onAuthenticated({
           token: res.token,
           role: 'staff',
@@ -198,6 +215,22 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </button>
             </div>
           </div>
+
+          <label className="flex min-h-[38px] cursor-pointer items-center gap-2.5 select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setRememberMe(checked);
+                if (!checked) {
+                  void saveLoginCredentials(null);
+                }
+              }}
+              className="h-4 w-4 rounded border-[#D3D0C9] accent-[#B08D57]"
+            />
+            <span className="text-sm font-medium text-[#3A3A3A]">{t.rememberMeLabel}</span>
+          </label>
 
           <button
             type="submit"
