@@ -262,7 +262,7 @@ export async function queueOfflineAddBooking(payload: BookingFormPayload): Promi
       guests: rb.guests,
       deposit: payload.deposit,
       depositAmount: payload.depositAmount,
-      status: payload.deposit === 'Paid' ? 'Confirmed' : 'Pending',
+      status: payload.status || (payload.deposit === 'Paid' ? 'Confirmed' : 'Pending'),
       request: payload.request,
       pendingSync: true,
       localOnly: true,

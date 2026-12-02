@@ -23,7 +23,8 @@ export function usePWAInstall() {
     setIsInstalled(isStandalone);
 
     const ua = window.navigator.userAgent.toLowerCase();
-    setIsIOS(/iphone|ipad|ipod/.test(ua));
+    const isTouchMac = ua.includes('macintosh') && window.navigator.maxTouchPoints > 1;
+    setIsIOS(/iphone|ipad|ipod/.test(ua) || isTouchMac);
 
     if (window.__harmonyDeferredInstallPrompt) {
       setDeferredPrompt(window.__harmonyDeferredInstallPrompt as BeforeInstallPromptEvent);

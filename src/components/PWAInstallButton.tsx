@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Download, Share2, Smartphone, X} from 'lucide-react';
+import {Download, Share, Smartphone, X} from 'lucide-react';
 import {usePWAInstall} from '../hooks/usePWAInstall';
 
 const LOGO_SRC = `${import.meta.env.BASE_URL}assets/aistudio/381344399_1540358480125451_7537977875854717562_n_f34288cd.jpg`;
@@ -23,9 +23,11 @@ function resolveAndroidApkUrl(): string | null {
 }
 
 export const PWAInstallButton: React.FC = () => {
-  const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
+  const {isInstallable, isInstalled, install} = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
   const [apkStarted, setApkStarted] = useState(false);
+  const [previewApkNote, setPreviewApkNote] = useState(false);
+  const [browserTip, setBrowserTip] = useState(false);
 
   const apkUrl = useMemo(() => resolveAndroidApkUrl(), []);
   const isAndroidBrowser = useMemo(() => {
@@ -51,17 +53,23 @@ export const PWAInstallButton: React.FC = () => {
 
   const handleClick = async () => {
     setApkStarted(false);
-    // On Android phones, start downloading the real .apk automatically when clicked
+    setPreviewApkNote(false);
+    setBrowserTip(false);
+    // Keep Android auto-APK download behavior unchanged
     if (isAndroidBrowser && apkUrl) {
       triggerApkDownload();
       setShowGuide(true);
       return;
     }
-    if (isInstallable && !apkUrl) {
+    setShowGuide(true);
+  };
+
+  const handleQuickBrowserInstall = async () => {
+    if (isInstallable) {
       await install();
       return;
     }
-    setShowGuide(true);
+    setBrowserTip(true);
   };
 
   return (
@@ -81,7 +89,7 @@ export const PWAInstallButton: React.FC = () => {
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border-t-4 border-[#B08D57] bg-white p-6 text-[#2B2B2B] shadow-xl"
+            className="max-h-[90vh] w-full max-w-md overflow-auto rounded-2xl border-t-4 border-[#B08D57] bg-white p-6 text-[#2B2B2B] shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -113,8 +121,8 @@ export const PWAInstallButton: React.FC = () => {
               </div>
             )}
 
-            {apkUrl && (
-              <div className="mt-4 space-y-2">
+            <div className="mt-4 space-y-2">
+              {apkUrl ? (
                 <a
                   href={apkUrl}
                   download="HarmonyHaven-Android.apk"
@@ -124,51 +132,46 @@ export const PWAInstallButton: React.FC = () => {
                   <Download className="h-4 w-4" aria-hidden="true" />
                   <span>{apkStarted ? 'Download Android App (.apk) Again' : 'Download Android App (.apk)'}</span>
                 </a>
-                <p className="text-center text-[11px] text-[#6F6A60]">
-                  Direct Android installer — works offline &amp; auto-syncs with your Google Sheet
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPreviewApkNote(true)}
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#B08D57] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#9C7A46]"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>Download Android App (.apk)</span>
+                </button>
+              )}
+              <p className="text-center text-[11px] text-[#6F6A60]">
+                Direct Android installer — works offline &amp; auto-syncs with your Google Sheet
+              </p>
+              {previewApkNote && (
+                <p className="rounded-lg bg-[#F7F1E6] px-3 py-2 text-center text-xs font-medium text-[#7A6A45]">
+                  Open your live GitHub Pages link to download <strong>HarmonyHaven-Android.apk</strong> directly.
                 </p>
-              </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleQuickBrowserInstall()}
+              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#3A3A3A] bg-white px-4 py-2 text-sm font-bold text-[#3A3A3A] hover:bg-[#F2F1EE]"
+            >
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
+              <span>Quick Install via Browser</span>
+            </button>
+            {browserTip && (
+              <p className="mt-2 rounded-lg bg-[#F7F1E6] px-3 py-2 text-center text-xs font-medium text-[#7A6A45]">
+                In Chrome or Edge, open the browser menu <strong>⋮ → Install app</strong> (or open your live GitHub
+                link outside preview).
+              </p>
             )}
 
-            {isInstallable && (
-              <button
-                type="button"
-                onClick={() => void install()}
-                className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#3A3A3A] bg-white px-4 py-2 text-sm font-bold text-[#3A3A3A] hover:bg-[#F2F1EE]"
-              >
-                <Smartphone className="h-4 w-4" aria-hidden="true" />
-                <span>Quick Install via Browser</span>
-              </button>
-            )}
-
-            {isIOS ? (
-              <ol className="mt-4 space-y-2.5 rounded-xl bg-[#F7F6F3] p-3.5 text-xs text-[#3A3A3A]">
-                <li className="font-bold text-[#58585C]">On iPhone / iPad (Safari):</li>
-                <li className="flex items-start gap-2">
-                  <span className="font-mono-tabular font-semibold text-[#B08D57]">1.</span>
-                  <span>
-                    Tap the <Share2 className="mx-1 inline h-3.5 w-3.5 text-[#B08D57]" /> <strong>Share</strong> button,
-                    then tap <strong>Add to Home Screen</strong>.
-                  </span>
-                </li>
-              </ol>
-            ) : (
-              !apkUrl && (
-                <ol className="mt-4 space-y-2.5 text-sm text-[#3A3A3A]">
-                  <li className="flex items-start gap-2.5">
-                    <span className="font-mono-tabular font-semibold text-[#B08D57]">1.</span>
-                    <span>Open your live GitHub Pages link in Chrome on Android.</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="font-mono-tabular font-semibold text-[#B08D57]">2.</span>
-                    <span>
-                      Tap <strong>Install App</strong> at the top right to download{' '}
-                      <strong>HarmonyHaven-Android.apk</strong> automatically.
-                    </span>
-                  </li>
-                </ol>
-              )
-            )}
+            <p className="mt-4 text-center text-xs leading-relaxed text-[#58585C]">
+              <strong>On iPhone / iPad (Safari):</strong> Tap{' '}
+              <Share className="mx-0.5 inline h-3.5 w-3.5 text-[#B08D57]" aria-hidden="true" />{' '}
+              <strong>Share</strong> then <strong>Add to Home Screen</strong>.
+            </p>
 
             <button
               type="button"

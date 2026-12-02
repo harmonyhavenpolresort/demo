@@ -29,7 +29,7 @@ interface BookingFormProps {
   types: string[];
   editingBooking: Booking | null;
   prefillRoom?: {roomNo: string; dateIso: string} | null;
-  onSaved: (targetYear: number, targetMonth: number, message: string) => void;
+  onSaved: (targetYear: number, targetMonth: number, message: string, queuedOffline?: boolean) => void;
   onCancel: () => void;
   onExpired: () => void;
 }
@@ -286,7 +286,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       if (res.ok) {
         const y = Number(ciIso.slice(0, 4));
         const m = Number(ciIso.slice(5, 7));
-        onSaved(y, m, res.message);
+        onSaved(y, m, res.message, res.queuedOffline);
       } else {
         setMessage({text: res.message || 'Could not save booking.', tone: 'error'});
       }

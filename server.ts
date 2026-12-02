@@ -26,6 +26,7 @@ async function callAppsScript(scriptUrl: string, body: Record<string, unknown>) 
   const response = await fetch(scriptUrl, {
     method: 'POST',
     redirect: 'follow',
+    signal: AbortSignal.timeout(7500),
     headers: {
       'Content-Type': 'text/plain;charset=utf-8',
       Accept: 'application/json, text/plain, */*',

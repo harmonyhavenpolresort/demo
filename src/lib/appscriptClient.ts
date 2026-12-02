@@ -51,6 +51,18 @@ function isAllowedAppsScriptUrl(rawUrl: string): boolean {
   }
 }
 
+const APPS_SCRIPT_TIMEOUT_MS = 8000;
+
+async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, timeoutMs = APPS_SCRIPT_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController();
+  const timerId = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, {...init, signal: controller.signal});
+  } finally {
+    window.clearTimeout(timerId);
+  }
+}
+
 async function callAppsScriptDirect<T = Record<string, unknown>>(
   scriptUrl: string,
   body: Record<string, unknown>,
@@ -62,15 +74,25 @@ async function callAppsScriptDirect<T = Record<string, unknown>>(
     };
   }
 
-  const response = await fetch(scriptUrl, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: {
-      // text/plain keeps this a CORS simple request so Apps Script handles it cleanly without OPTIONS preflight
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(scriptUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: {
+        // text/plain keeps this a CORS simple request so Apps Script handles it cleanly without OPTIONS preflight
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === 'AbortError';
+    return {
+      ok: false,
+      networkError: true,
+      message: timedOut ? 'Connection timed out while contacting Apps Script.' : 'Unable to reach Google Apps Script right now.',
+    };
+  }
 
   const text = await response.text();
   const trimmed = text.trim();
@@ -112,7 +134,7 @@ export async function callAppsScriptBridge<T = Record<string, unknown>>(
   }
 
   try {
-    const response = await fetch('/api/appscript', {
+    const response = await fetchWithTimeout('/api/appscript', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({url, action, token, payload}),
@@ -131,7 +153,7 @@ export async function callAppsScriptBridge<T = Record<string, unknown>>(
 
     return (await response.json()) as ScriptCallResult<T>;
   } catch {
-    // If local/proxy route is unavailable on static hosting, fall back to direct Apps Script call
+    // If local/proxy route is unavailable or timed out, return networkError on abort or try direct fallback when online
     return callAppsScriptDirect<T>(url, bodyPayload);
   }
 }
@@ -147,7 +169,7 @@ export async function probeAppsScriptConnection(scriptUrl: string): Promise<{
       const result = await callAppsScriptDirect(scriptUrl, {action: 'ping'});
       return {
         ok: Boolean(result.ok || result.pong),
-        reachable: true,
+        reachable: !result.networkError,
         bridgeInstalled: Boolean(result.ok || result.pong),
         message: result.message,
       };
@@ -309,6 +331,15 @@ export async function fetchBookingsWithCache(
         bookings: merged,
         showDeposit,
         canStatus,
+      };
+    }
+    if (res.networkError) {
+      return {
+        ok: true,
+        offlineFallback: true,
+        bookings: localAll,
+        showDeposit: meta.showDeposit,
+        canStatus: meta.canStatus,
       };
     }
     return {
@@ -529,10 +560,16 @@ export async function submitCancelBooking(
   }
 }
 
+export interface RejectedSyncItem {
+  summary: string;
+  reason: string;
+}
+
 export interface SyncRunSummary {
   syncedCount: number;
   failedCount: number;
   remainingCount: number;
+  rejectedItems: RejectedSyncItem[];
   expired?: boolean;
   bridgeMissing?: boolean;
   lastError?: string;
@@ -541,17 +578,18 @@ export interface SyncRunSummary {
 export async function syncPendingQueue(token: string | null): Promise<SyncRunSummary> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     const q = await getSyncQueue();
-    return {syncedCount: 0, failedCount: 0, remainingCount: q.length};
+    return {syncedCount: 0, failedCount: 0, remainingCount: q.length, rejectedItems: []};
   }
 
   const queue = await getSyncQueue();
   if (queue.length === 0) {
-    return {syncedCount: 0, failedCount: 0, remainingCount: 0};
+    return {syncedCount: 0, failedCount: 0, remainingCount: 0, rejectedItems: []};
   }
 
   let syncedCount = 0;
   let failedCount = 0;
   let lastError: string | undefined;
+  const rejectedItems: RejectedSyncItem[] = [];
 
   for (const item of queue) {
     try {
@@ -561,7 +599,8 @@ export async function syncPendingQueue(token: string | null): Promise<SyncRunSum
         return {
           syncedCount,
           failedCount,
-          remainingCount: queue.length - syncedCount,
+          remainingCount: queue.length - syncedCount - rejectedItems.length,
+          rejectedItems,
           expired: true,
           lastError: 'Session expired. Sign in again to resume syncing.',
         };
@@ -571,7 +610,8 @@ export async function syncPendingQueue(token: string | null): Promise<SyncRunSum
         return {
           syncedCount,
           failedCount,
-          remainingCount: queue.length - syncedCount,
+          remainingCount: queue.length - syncedCount - rejectedItems.length,
+          rejectedItems,
           bridgeMissing: true,
           lastError: res.message,
         };
@@ -581,7 +621,8 @@ export async function syncPendingQueue(token: string | null): Promise<SyncRunSum
         return {
           syncedCount,
           failedCount,
-          remainingCount: queue.length - syncedCount,
+          remainingCount: queue.length - syncedCount - rejectedItems.length,
+          rejectedItems,
           lastError: res.message,
         };
       }
@@ -599,12 +640,15 @@ export async function syncPendingQueue(token: string | null): Promise<SyncRunSum
       } else {
         failedCount++;
         lastError = String(res.message || 'Server rejected change.');
-        const updated: SyncQueueItem = {
-          ...item,
-          attempts: item.attempts + 1,
-          lastError,
-        };
-        await enqueueSyncItem(updated);
+        rejectedItems.push({summary: item.summary, reason: lastError});
+        await removeSyncItem(item.queueId);
+        if (item.tempId) {
+          const all = await getAllBookings();
+          const staleIds = all.filter((b) => b.id === item.tempId || b.id.startsWith(`${item.tempId}-`)).map((b) => b.id);
+          if (staleIds.length > 0) {
+            await deleteBookingsByIds(staleIds);
+          }
+        }
       }
     } catch (error) {
       lastError = error instanceof Error ? error.message : 'Network error during sync.';
@@ -617,7 +661,8 @@ export async function syncPendingQueue(token: string | null): Promise<SyncRunSum
       return {
         syncedCount,
         failedCount: failedCount + 1,
-        remainingCount: queue.length - syncedCount,
+        remainingCount: queue.length - syncedCount - rejectedItems.length,
+        rejectedItems,
         lastError,
       };
     }
@@ -629,6 +674,7 @@ export async function syncPendingQueue(token: string | null): Promise<SyncRunSum
     syncedCount,
     failedCount,
     remainingCount: remaining.length,
+    rejectedItems,
     lastError,
   };
 }

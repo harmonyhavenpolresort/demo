@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {CalendarDays, PlusCircle, WifiOff} from 'lucide-react';
+import {AlertTriangle, CalendarDays, PlusCircle, WifiOff, X} from 'lucide-react';
 import {BookingForm} from './components/BookingForm';
 import {BookingModal} from './components/BookingModal';
 import {CalendarGrid} from './components/CalendarGrid';
@@ -11,6 +11,7 @@ import {
   callAppsScriptBridge,
   fetchBookingsWithCache,
   fetchFormDataWithCache,
+  type RejectedSyncItem,
   submitCancelBooking,
   submitRoomStatus,
   syncPendingQueue,
@@ -50,6 +51,7 @@ export default function App() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [autoNotice, setAutoNotice] = useState<string | null>(null);
+  const [syncWarnings, setSyncWarnings] = useState<RejectedSyncItem[]>([]);
   const [setupOpen, setSetupOpen] = useState(false);
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
@@ -183,12 +185,17 @@ export default function App() {
     if (pending.length > 0) {
       const summary = await syncPendingQueue(session.token);
       await reloadLocalCache();
-      if (summary.syncedCount > 0) {
+      if (summary.rejectedItems.length > 0) {
+        setSyncWarnings((prev) => [...prev, ...summary.rejectedItems]);
+      }
+      if (summary.syncedCount > 0 || summary.rejectedItems.length > 0) {
         await loadMonthData(year, month, session);
-        setAutoNotice(
-          `Uploaded ${summary.syncedCount} saved ${summary.syncedCount === 1 ? 'change' : 'changes'} to Apps Script.`,
-        );
-        setTimeout(() => setAutoNotice(null), 3500);
+        if (summary.syncedCount > 0) {
+          setAutoNotice(
+            `Uploaded ${summary.syncedCount} saved ${summary.syncedCount === 1 ? 'change' : 'changes'} to Apps Script.`,
+          );
+          setTimeout(() => setAutoNotice(null), 3500);
+        }
         return;
       }
     }
@@ -393,6 +400,33 @@ export default function App() {
         </div>
       )}
 
+      {/* Conflict / rejection alert when an offline change cannot upload (e.g. room booked online by another staff) */}
+      {syncWarnings.length > 0 && (
+        <div className="border-b border-[#E5B8B5] bg-[#FCEBE9] px-4 py-2.5 text-xs text-[#7A2018]">
+          <div className="mx-auto flex max-w-[1440px] items-start justify-between gap-3">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B3261E]" aria-hidden="true" />
+              <div className="space-y-1">
+                <div className="font-bold">Could not sync an offline change — please review and re-book if needed:</div>
+                {syncWarnings.map((w, idx) => (
+                  <div key={`${w.summary}-${idx}`}>
+                    <span className="font-semibold">{w.summary}</span> — {w.reason}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSyncWarnings([])}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#7A2018] hover:bg-[#F5D6D3]"
+              aria-label="Dismiss sync warning"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <main>
         {booting ? (
@@ -432,16 +466,18 @@ export default function App() {
             types={types}
             editingBooking={editingBooking}
             prefillRoom={prefillRoom}
-            onSaved={async (targetY, targetM, msg) => {
+            onSaved={async (targetY, targetM, msg, queuedOffline) => {
               setEditingBooking(null);
               setPrefillRoom(null);
               setYear(targetY);
               setMonth(targetM);
               await reloadLocalCache();
-              await loadMonthData(targetY, targetM, session);
               setActiveView('calendar');
               setAutoNotice(msg);
               setTimeout(() => setAutoNotice(null), 3500);
+              if (!queuedOffline && navigator.onLine) {
+                void loadMonthData(targetY, targetM, session);
+              }
             }}
             onCancel={() => {
               setEditingBooking(null);
