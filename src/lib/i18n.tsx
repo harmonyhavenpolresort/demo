@@ -99,6 +99,8 @@ export const TRANSLATIONS = {
     roomTypeLabel: 'Room type',
     roomNoLabel: 'Room no. *',
     noVacantRoomOption: 'No vacant room',
+    chooseVacantRoomOption: 'Choose a vacant room',
+    roomOccupiedOption: (roomNo: string) => `Room ${roomNo} is occupied (cannot book)`,
     loadingOption: 'Loading...',
     roomMaxOption: (no: string, max: number) => `${no} (max ${max})`,
     guestsCountLabel: 'Number of guests',
@@ -118,6 +120,8 @@ export const TRANSLATIONS = {
     errGuestName: 'Please enter the guest name.',
     errDateFormat: 'Please type the dates as DD/MM/YYYY (day / month / year).',
     errChooseRoom: (idx: number) => `Please choose a room for Room ${idx}.`,
+    errRoomOccupiedCannotBook: (roomNo: string) =>
+      `Room ${roomNo} is occupied and cannot be booked for these dates. Change the dates or select another vacant room.`,
     errCouldNotSave: 'Could not save booking.',
 
     // Status display
@@ -282,6 +286,8 @@ export const TRANSLATIONS = {
     roomTypeLabel: 'အခန်းအမျိုးအစား',
     roomNoLabel: 'အခန်းနံပါတ် *',
     noVacantRoomOption: 'အခန်းလွတ်မရှိပါ',
+    chooseVacantRoomOption: 'အခန်းလွတ် ရွေးချယ်ပါ',
+    roomOccupiedOption: (roomNo: string) => `အခန်း ${roomNo} မအားပါ (ဘိုကင်လုပ်၍မရပါ)`,
     loadingOption: 'ရှာနေပါသည်...',
     roomMaxOption: (no: string, max: number) => `${no} (အများဆုံး ${max} ဦး)`,
     guestsCountLabel: 'ဧည့်သည်ဦးရေ',
@@ -301,6 +307,8 @@ export const TRANSLATIONS = {
     errGuestName: 'ဧည့်သည်အမည် ထည့်ပါ။',
     errDateFormat: 'ရက်စွဲကို DD/MM/YYYY (ရက် / လ / နှစ်) ပုံစံဖြင့် ထည့်ပါ။',
     errChooseRoom: (idx: number) => `အခန်း ${idx} အတွက် အခန်းနံပါတ် ရွေးပါ။`,
+    errRoomOccupiedCannotBook: (roomNo: string) =>
+      `ရွေးထားသောရက်များတွင် အခန်း ${roomNo} မအားပါသဖြင့် ဘိုကင်လုပ်၍မရပါ။ ရက်စွဲပြောင်းပါ သို့မဟုတ် အခြားအခန်းလွတ် ရွေးချယ်ပါ။`,
     errCouldNotSave: 'ဘိုကင်သိမ်း၍မရပါ။',
 
     // Status display

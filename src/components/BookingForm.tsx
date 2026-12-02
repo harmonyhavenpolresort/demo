@@ -143,13 +143,18 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       prev.map((blk, i) => {
         if (i !== index || seqRef.current[index] !== callSeq || blk.type !== blockType) return blk;
         const selectedRoom = preselect || blk.want || blk.room;
-        const stillAvail = res.rooms.some((r) => r.no === selectedRoom);
+        const stillAvail = selectedRoom ? res.rooms.some((r) => r.no === selectedRoom) : false;
+        const takenElsewhere = new Set(
+          prev.filter((_, j) => j !== index).map((o) => o.room).filter(Boolean),
+        );
+        const firstUnchosenVacant = res.rooms.find((r) => !takenElsewhere.has(r.no))?.no || '';
         return {
           ...blk,
           avail: res.rooms,
           busy: res.busy,
           loaded: true,
-          room: stillAvail ? selectedRoom : res.rooms[0]?.no || '',
+          // Never silently switch to a different room if the requested room is occupied
+          room: selectedRoom ? (stillAvail ? selectedRoom : '') : firstUnchosenVacant,
         };
       }),
     );
@@ -255,8 +260,13 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       return;
     }
     for (let i = 0; i < blocks.length; i++) {
-      if (!blocks[i].room) {
-        setMessage({text: t.errChooseRoom(i + 1), tone: 'error'});
+      const blk = blocks[i];
+      if (!blk.room) {
+        const occupiedWant = blk.want && blk.loaded && !blk.avail.some((r) => r.no === blk.want);
+        setMessage({
+          text: occupiedWant ? t.errRoomOccupiedCannotBook(blk.want) : t.errChooseRoom(i + 1),
+          tone: 'error',
+        });
         return;
       }
     }
@@ -510,21 +520,45 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
                       <div>
                         <label className="block text-xs font-bold text-[#3A3A3A]">{t.roomNoLabel}</label>
-                        <select
-                          value={b.room}
-                          onChange={(e) => handleBlockRoomChange(idx, e.target.value)}
-                          className="font-mono-tabular mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none"
-                        >
-                          {options.length > 0 ? (
-                            options.map((r) => (
-                              <option key={r.no} value={r.no}>
-                                {t.roomMaxOption(r.no, r.max)}
-                              </option>
-                            ))
-                          ) : (
-                            <option value="">{b.loaded ? t.noVacantRoomOption : t.loadingOption}</option>
-                          )}
-                        </select>
+                        {(() => {
+                          const wantOccupied = Boolean(
+                            b.loaded && b.want && !b.avail.some((r) => r.no === b.want),
+                          );
+                          return (
+                            <select
+                              value={b.room}
+                              onChange={(e) => handleBlockRoomChange(idx, e.target.value)}
+                              className={`font-mono-tabular mt-1 min-h-[44px] w-full rounded-xl border-2 bg-white px-3 text-sm focus:outline-none ${
+                                wantOccupied && !b.room
+                                  ? 'border-[#B3261E] text-[#7A2018] focus:border-[#B3261E]'
+                                  : 'border-[#D3D0C9] text-[#222222] focus:border-[#B08D57]'
+                              }`}
+                            >
+                              {options.length > 0 ? (
+                                <>
+                                  {!b.room && (
+                                    <option value="">
+                                      {wantOccupied ? t.roomOccupiedOption(b.want) : t.chooseVacantRoomOption}
+                                    </option>
+                                  )}
+                                  {options.map((r) => (
+                                    <option key={r.no} value={r.no}>
+                                      {t.roomMaxOption(r.no, r.max)}
+                                    </option>
+                                  ))}
+                                </>
+                              ) : (
+                                <option value="">
+                                  {b.loaded
+                                    ? wantOccupied
+                                      ? t.roomOccupiedOption(b.want)
+                                      : t.noVacantRoomOption
+                                    : t.loadingOption}
+                                </option>
+                              )}
+                            </select>
+                          );
+                        })()}
                       </div>
                     </div>
 
