@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: Georgia, 'Fraunces', 'Times New Roman', serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --ink: #3A3A3A;
+    --ink2: #58585C;
+    --bg: #F2F1EE;
+    --vacant: #E6EBE1;
+    --line: #DAD8D3;
+    --gold: #B08D57;
+    --paid: #4C7A56;
+    --unpaid: #B5483C;
+    --neutral: #6F6A60;
+    --checked-in: #2F6690;
+    --checked-out: #A9A59B;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #F2F1EE;
+    color: #2B2B2B;
+    margin: 0;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

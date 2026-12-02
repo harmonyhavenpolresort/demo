@@ -1,0 +1,8 @@
+{
+  "name": "Harmony Haven",
+  "description": "Harmony Haven Resort room booking app with offline support and automatic Google Apps Script sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

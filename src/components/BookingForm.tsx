@@ -1,0 +1,676 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {AlertTriangle, Calendar, Check, Plus, Trash2, X} from 'lucide-react';
+import {fetchAvailableRoomsWithCache, submitAddBooking, submitUpdateBooking} from '../lib/appscriptClient';
+import {
+  addDaysIso,
+  formatTypedDmy,
+  isoToDmy,
+  nightsBetween,
+  parseDmyToIso,
+  todayIso,
+} from '../lib/dateUtils';
+import type {Booking, BookingFormPayload, BookingStatus, Room} from '../types/booking';
+
+const LOGO_SRC = `${import.meta.env.BASE_URL}assets/aistudio/381344399_1540358480125451_7537977875854717562_n_f34288cd.jpg`;
+
+interface RoomBlockState {
+  type: string;
+  room: string;
+  want: string;
+  guests: number;
+  avail: Room[];
+  busy: Record<string, Array<{name: string; ci: string; co: string}>>;
+  loaded: boolean;
+}
+
+interface BookingFormProps {
+  token: string | null;
+  rooms: Room[];
+  types: string[];
+  editingBooking: Booking | null;
+  prefillRoom?: {roomNo: string; dateIso: string} | null;
+  onSaved: (targetYear: number, targetMonth: number, message: string) => void;
+  onCancel: () => void;
+  onExpired: () => void;
+}
+
+const MAX_BLOCKS = 10;
+
+export const BookingForm: React.FC<BookingFormProps> = ({
+  token,
+  rooms,
+  types,
+  editingBooking,
+  prefillRoom,
+  onSaved,
+  onCancel,
+  onExpired,
+}) => {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [checkInDmy, setCheckInDmy] = useState(isoToDmy(todayIso()));
+  const [checkOutDmy, setCheckOutDmy] = useState(isoToDmy(addDaysIso(todayIso(), 1)));
+  const [deposit, setDeposit] = useState<'Paid' | 'Not paid'>('Not paid');
+  const [depositAmount, setDepositAmount] = useState('');
+  const [status, setStatus] = useState<BookingStatus>('Pending');
+  const [request, setRequest] = useState('');
+  const [blocks, setBlocks] = useState<RoomBlockState[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{text: string; tone: 'error' | 'ok' | 'info'} | null>(null);
+
+  const checkInPickerRef = useRef<HTMLInputElement>(null);
+  const checkOutPickerRef = useRef<HTMLInputElement>(null);
+  const seqRef = useRef<number[]>([]);
+
+  const ciIso = parseDmyToIso(checkInDmy);
+  const coIso = parseDmyToIso(checkOutDmy);
+  const nights = ciIso && coIso ? nightsBetween(ciIso, coIso) : 0;
+
+  const makeBlock = (type?: string, room?: string, guests = 2): RoomBlockState => ({
+    type: type || types[0] || '',
+    room: room || '',
+    want: room || '',
+    guests,
+    avail: [],
+    busy: {},
+    loaded: false,
+  });
+
+  useEffect(() => {
+    setMessage(null);
+    if (editingBooking) {
+      setName(editingBooking.name);
+      setPhone(editingBooking.phone);
+      setCheckInDmy(isoToDmy(editingBooking.ci));
+      setCheckOutDmy(isoToDmy(editingBooking.co));
+      setDeposit(editingBooking.deposit === 'Paid' ? 'Paid' : 'Not paid');
+      setDepositAmount(editingBooking.depositAmount === '' ? '' : String(editingBooking.depositAmount));
+      setStatus(editingBooking.status);
+      setRequest(editingBooking.request || '');
+      setBlocks([makeBlock(editingBooking.type, editingBooking.room, Number(editingBooking.guests) || 2)]);
+    } else if (prefillRoom) {
+      const matched = rooms.find((r) => r.no === prefillRoom.roomNo);
+      setName('');
+      setPhone('');
+      setCheckInDmy(isoToDmy(prefillRoom.dateIso));
+      setCheckOutDmy(isoToDmy(addDaysIso(prefillRoom.dateIso, 1)));
+      setDeposit('Not paid');
+      setDepositAmount('');
+      setStatus('Pending');
+      setRequest('');
+      setBlocks([makeBlock(matched?.type || types[0], prefillRoom.roomNo, 2)]);
+    } else {
+      const today = todayIso();
+      setName('');
+      setPhone('');
+      setCheckInDmy(isoToDmy(today));
+      setCheckOutDmy(isoToDmy(addDaysIso(today, 1)));
+      setDeposit('Not paid');
+      setDepositAmount('');
+      setStatus('Pending');
+      setRequest('');
+      setBlocks([makeBlock(types[0], '', 2)]);
+    }
+  }, [editingBooking, prefillRoom, types, rooms]);
+
+  const loadAvailabilityForBlock = async (
+    index: number,
+    blockType: string,
+    checkIn: string,
+    checkOut: string,
+    preselect?: string,
+  ) => {
+    if (!checkIn || !checkOut || checkOut <= checkIn || !blockType) return;
+    const callSeq = (seqRef.current[index] || 0) + 1;
+    seqRef.current[index] = callSeq;
+
+    const res = await fetchAvailableRoomsWithCache(
+      token,
+      checkIn,
+      checkOut,
+      blockType,
+      editingBooking?.id || '',
+    );
+
+    if (res.expired) {
+      onExpired();
+      return;
+    }
+
+    setBlocks((prev) =>
+      prev.map((blk, i) => {
+        if (i !== index || seqRef.current[index] !== callSeq || blk.type !== blockType) return blk;
+        const selectedRoom = preselect || blk.want || blk.room;
+        const stillAvail = res.rooms.some((r) => r.no === selectedRoom);
+        return {
+          ...blk,
+          avail: res.rooms,
+          busy: res.busy,
+          loaded: true,
+          room: stillAvail ? selectedRoom : res.rooms[0]?.no || '',
+        };
+      }),
+    );
+  };
+
+  useEffect(() => {
+    if (!ciIso || !coIso || coIso <= ciIso) return;
+    blocks.forEach((b, idx) => {
+      if (!b.loaded && b.type) {
+        void loadAvailabilityForBlock(idx, b.type, ciIso, coIso, b.want || b.room);
+      }
+    });
+  }, [ciIso, coIso, blocks.length]);
+
+  const handleDateTextChange = (which: 'in' | 'out', raw: string) => {
+    const formatted = formatTypedDmy(raw);
+    if (which === 'in') {
+      setCheckInDmy(formatted);
+      const nextCi = parseDmyToIso(formatted);
+      if (nextCi) {
+        if (!coIso || coIso <= nextCi) {
+          setCheckOutDmy(isoToDmy(addDaysIso(nextCi, 1)));
+        }
+        setBlocks((prev) => prev.map((b) => ({...b, loaded: false})));
+      }
+    } else {
+      setCheckOutDmy(formatted);
+      const nextCo = parseDmyToIso(formatted);
+      if (nextCo && ciIso && nextCo > ciIso) {
+        setBlocks((prev) => prev.map((b) => ({...b, loaded: false})));
+      }
+    }
+  };
+
+  const handlePickerChange = (which: 'in' | 'out', iso: string) => {
+    if (!iso) return;
+    if (which === 'in') {
+      setCheckInDmy(isoToDmy(iso));
+      if (!coIso || coIso <= iso) {
+        setCheckOutDmy(isoToDmy(addDaysIso(iso, 1)));
+      }
+    } else {
+      setCheckOutDmy(isoToDmy(iso));
+    }
+    setBlocks((prev) => prev.map((b) => ({...b, loaded: false})));
+  };
+
+  const handleDepositChange = (next: 'Paid' | 'Not paid') => {
+    setDeposit(next);
+    if (status === 'Pending' || status === 'Confirmed') {
+      setStatus(next === 'Paid' ? 'Confirmed' : 'Pending');
+    }
+  };
+
+  const handleBlockTypeChange = (idx: number, nextType: string) => {
+    setBlocks((prev) =>
+      prev.map((b, i) =>
+        i === idx ? {...b, type: nextType, room: '', want: '', avail: [], busy: {}, loaded: false} : b,
+      ),
+    );
+    if (ciIso && coIso && coIso > ciIso) {
+      void loadAvailabilityForBlock(idx, nextType, ciIso, coIso);
+    }
+  };
+
+  const handleBlockRoomChange = (idx: number, nextRoom: string) => {
+    setBlocks((prev) => prev.map((b, i) => (i === idx ? {...b, room: nextRoom, want: nextRoom} : b)));
+  };
+
+  const handleBlockGuestsChange = (idx: number, nextGuests: number) => {
+    setBlocks((prev) =>
+      prev.map((b, i) => (i === idx ? {...b, guests: Math.max(1, nextGuests || 1)} : b)),
+    );
+  };
+
+  const handleAddRoomBlock = () => {
+    if (blocks.length >= MAX_BLOCKS) return;
+    const last = blocks[blocks.length - 1];
+    const nextIdx = blocks.length;
+    const nextBlock = makeBlock(last?.type || types[0], '', last?.guests || 2);
+    setBlocks((prev) => [...prev, nextBlock]);
+    if (ciIso && coIso && coIso > ciIso) {
+      void loadAvailabilityForBlock(nextIdx, nextBlock.type, ciIso, coIso);
+    }
+  };
+
+  const handleRemoveRoomBlock = (idx: number) => {
+    setBlocks((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setMessage({text: 'Please enter the guest name.', tone: 'error'});
+      return;
+    }
+    if (!ciIso || !coIso) {
+      setMessage({text: 'Please type the dates as DD/MM/YYYY (day / month / year).', tone: 'error'});
+      return;
+    }
+    if (coIso <= ciIso) {
+      setMessage({text: 'Check-out must be after check-in.', tone: 'error'});
+      return;
+    }
+    for (let i = 0; i < blocks.length; i++) {
+      if (!blocks[i].room) {
+        setMessage({text: `Please choose a room for Room ${i + 1}.`, tone: 'error'});
+        return;
+      }
+    }
+
+    const payload: BookingFormPayload = {
+      name: name.trim(),
+      phone: phone.trim(),
+      checkIn: ciIso,
+      checkOut: coIso,
+      request: request.trim(),
+      status,
+      deposit,
+      depositAmount: depositAmount.trim(),
+      rooms: blocks.map((b) => ({room: b.room, guests: b.guests})),
+    };
+
+    setSaving(true);
+    setMessage({text: 'Saving...', tone: 'info'});
+    try {
+      const res = editingBooking
+        ? await submitUpdateBooking(token, editingBooking.id, payload)
+        : await submitAddBooking(token, payload);
+
+      if (res.expired && !res.queuedOffline) {
+        onExpired();
+        return;
+      }
+
+      if (res.ok) {
+        const y = Number(ciIso.slice(0, 4));
+        const m = Number(ciIso.slice(5, 7));
+        onSaved(y, m, res.message);
+      } else {
+        setMessage({text: res.message || 'Could not save booking.', tone: 'error'});
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-[540px] px-4 py-5 sm:py-8">
+      <form
+        onSubmit={handleSubmit}
+        className="rounded-xl border-t-4 border-[#B08D57] bg-white p-5 shadow-md sm:p-7"
+      >
+        <div className="text-center">
+          <img
+            src={LOGO_SRC}
+            alt="Harmony Haven"
+            className="mx-auto h-20 w-20 rounded-full border-2 border-[#B08D57]/40 object-cover"
+          />
+          <h2 className="font-display mt-2 text-2xl font-semibold text-[#3A3A3A]">
+            {editingBooking ? `Edit Booking ${editingBooking.id}` : 'New Booking'}
+          </h2>
+        </div>
+
+        {editingBooking && editingBooking.rooms.length > 1 && (
+          <div className="mt-4 rounded-lg bg-[#F7F1E6] p-3 text-xs leading-relaxed text-[#7A6A45]">
+            This booking has {editingBooking.rooms.length} rooms ({editingBooking.rooms.join(', ')}). Name, phone,
+            special request and deposit apply to all of them. Dates, room, guests and status apply to this room only.
+          </div>
+        )}
+
+        <div className="mt-4 space-y-3.5">
+          <div>
+            <label htmlFor="guest-name" className="block text-sm font-bold text-[#3A3A3A]">
+              Guest name *
+            </label>
+            <input
+              id="guest-name"
+              type="text"
+              autoComplete="off"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3.5 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="guest-phone" className="block text-sm font-bold text-[#3A3A3A]">
+              Telephone
+            </label>
+            <input
+              id="guest-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="font-mono-tabular mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3.5 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="check-in" className="block text-sm font-bold text-[#3A3A3A]">
+                Check-in *
+              </label>
+              <div className="relative mt-1">
+                <input
+                  id="check-in"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={checkInDmy}
+                  onChange={(e) => handleDateTextChange('in', e.target.value)}
+                  placeholder="DD/MM/YYYY"
+                  className="font-mono-tabular min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white pr-12 pl-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none sm:text-base"
+                />
+                <button
+                  type="button"
+                  onClick={() => checkInPickerRef.current?.showPicker?.() || checkInPickerRef.current?.click()}
+                  className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA]"
+                  aria-label="Pick check-in date"
+                >
+                  <Calendar className="h-4 w-4" />
+                </button>
+                <input
+                  ref={checkInPickerRef}
+                  type="date"
+                  value={ciIso}
+                  onChange={(e) => handlePickerChange('in', e.target.value)}
+                  className="sr-only"
+                  tabIndex={-1}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="check-out" className="block text-sm font-bold text-[#3A3A3A]">
+                Check-out *
+              </label>
+              <div className="relative mt-1">
+                <input
+                  id="check-out"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={checkOutDmy}
+                  onChange={(e) => handleDateTextChange('out', e.target.value)}
+                  placeholder="DD/MM/YYYY"
+                  className="font-mono-tabular min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white pr-12 pl-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none sm:text-base"
+                />
+                <button
+                  type="button"
+                  onClick={() => checkOutPickerRef.current?.showPicker?.() || checkOutPickerRef.current?.click()}
+                  className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA]"
+                  aria-label="Pick check-out date"
+                >
+                  <Calendar className="h-4 w-4" />
+                </button>
+                <input
+                  ref={checkOutPickerRef}
+                  type="date"
+                  value={coIso}
+                  onChange={(e) => handlePickerChange('out', e.target.value)}
+                  className="sr-only"
+                  tabIndex={-1}
+                />
+              </div>
+            </div>
+          </div>
+
+          {ciIso && coIso && (
+            <div
+              className={`rounded-lg py-2 text-center text-sm font-bold ${
+                nights > 0 ? 'bg-[#F7F1E6] text-[#3A3A3A]' : 'bg-[#FCEBE9] text-[#B3261E]'
+              }`}
+            >
+              {nights > 0 ? `${nights} ${nights === 1 ? 'night' : 'nights'}` : 'Check-out must be after check-in'}
+            </div>
+          )}
+
+          {blocks.map((b, idx) => {
+            if (!b.loaded) return null;
+            const wantOccupied = b.want && b.busy[b.want] && !b.avail.some((r) => r.no === b.want);
+            if (wantOccupied) {
+              return (
+                <div
+                  key={`warn-${idx}`}
+                  className="rounded-lg bg-[#FCEBE9] p-3 text-xs text-[#7A2018]"
+                >
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#B3261E]" />
+                    <span>Room {b.want} is occupied for the selected dates</span>
+                  </div>
+                  <div className="mt-1 space-y-0.5">
+                    {b.busy[b.want].map((c, ci) => (
+                      <div key={ci}>
+                        {c.name}: {isoToDmy(c.ci)} → {isoToDmy(c.co)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+            if (b.avail.length === 0) {
+              return (
+                <div
+                  key={`none-${idx}`}
+                  className="rounded-lg bg-[#FCEBE9] p-3 text-xs font-bold text-[#7A2018]"
+                >
+                  No vacant {b.type} room for the selected dates. Try other dates or another room type.
+                </div>
+              );
+            }
+            return null;
+          })}
+
+          <div className="border-t border-[#E4E1DA] pt-3">
+            <div className="font-display text-base font-semibold tracking-wide text-[#3A3A3A]">Rooms</div>
+            <div className="mt-2 space-y-3">
+              {blocks.map((b, idx) => {
+                const takenInOtherBlocks = new Set(
+                  blocks.filter((_, j) => j !== idx).map((o) => o.room).filter(Boolean),
+                );
+                const options = b.avail.filter((r) => !takenInOtherBlocks.has(r.no));
+
+                return (
+                  <div
+                    key={`room-block-${idx}`}
+                    className="rounded-xl border-2 border-[#E4E1DA] bg-[#FBFAF8] p-3.5 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-bold text-[#3A3A3A]">Room {idx + 1}</span>
+                      {blocks.length > 1 && !editingBooking && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRoomBlock(idx)}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#C9C6BF] px-2.5 text-xs font-semibold text-[#8A3D35] hover:bg-[#FCEBE9]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[#3A3A3A]">Room type</label>
+                        <select
+                          value={b.type}
+                          onChange={(e) => handleBlockTypeChange(idx, e.target.value)}
+                          className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none"
+                        >
+                          {types.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#3A3A3A]">Room no. *</label>
+                        <select
+                          value={b.room}
+                          onChange={(e) => handleBlockRoomChange(idx, e.target.value)}
+                          className="font-mono-tabular mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none"
+                        >
+                          {options.length > 0 ? (
+                            options.map((r) => (
+                              <option key={r.no} value={r.no}>
+                                {r.no} (max {r.max})
+                              </option>
+                            ))
+                          ) : (
+                            <option value="">{b.loaded ? 'No vacant room' : 'Loading...'}</option>
+                          )}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#3A3A3A]">Number of guests</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={b.guests}
+                        onChange={(e) => handleBlockGuestsChange(idx, Number(e.target.value))}
+                        className="font-mono-tabular mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+
+              {!editingBooking && blocks.length < MAX_BLOCKS && (
+                <button
+                  type="button"
+                  onClick={handleAddRoomBlock}
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B08D57] bg-white px-4 text-sm font-bold text-[#3A3A3A] hover:bg-[#F7F1E6]"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>Add another room</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="border-t border-[#E4E1DA] pt-3 space-y-3">
+            <div className="font-display text-base font-semibold tracking-wide text-[#3A3A3A]">Deposit</div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleDepositChange('Not paid')}
+                className={`flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border-2 text-sm font-bold transition-colors ${
+                  deposit === 'Not paid'
+                    ? 'border-[#B5483C] bg-[#B5483C] text-white'
+                    : 'border-[#C9C6BF] bg-white text-[#555555]'
+                }`}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                <span>Not paid</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDepositChange('Paid')}
+                className={`flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border-2 text-sm font-bold transition-colors ${
+                  deposit === 'Paid'
+                    ? 'border-[#4C7A56] bg-[#4C7A56] text-white'
+                    : 'border-[#C9C6BF] bg-white text-[#555555]'
+                }`}
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span>Paid</span>
+              </button>
+            </div>
+
+            <div>
+              <label htmlFor="dep-amount" className="block text-sm font-bold text-[#3A3A3A]">
+                Deposit amount (MMK)
+              </label>
+              <input
+                id="dep-amount"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={depositAmount}
+                onChange={(e) => setDepositAmount(e.target.value)}
+                placeholder="Leave blank if none"
+                className="font-mono-tabular mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3.5 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
+              />
+            </div>
+
+            {editingBooking && (
+              <div>
+                <label htmlFor="booking-status" className="block text-sm font-bold text-[#3A3A3A]">
+                  Status
+                </label>
+                <select
+                  id="booking-status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as BookingStatus)}
+                  className="mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
+                >
+                  <option value="Pending">Pending</option>
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Checked-in">Checked-in</option>
+                  <option value="Checked-out">Checked-out</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="special-request" className="block text-sm font-bold text-[#3A3A3A]">
+              Special request
+            </label>
+            <textarea
+              id="special-request"
+              rows={2}
+              value={request}
+              onChange={(e) => setRequest(e.target.value)}
+              className="mt-1 w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3.5 py-2.5 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
+            />
+          </div>
+
+          {message && (
+            <div
+              className={`rounded-xl px-3.5 py-2.5 text-center text-sm font-bold ${
+                message.tone === 'error'
+                  ? 'bg-[#FCEBE9] text-[#B3261E]'
+                  : message.tone === 'ok'
+                    ? 'bg-[#E6EBE1] text-[#4C7A56]'
+                    : 'bg-[#F2F1EE] text-[#3A3A3A]'
+              }`}
+            >
+              {message.text}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="min-h-[50px] w-full rounded-xl bg-[#3A3A3A] px-5 py-3 text-base font-bold tracking-wide text-white transition-colors hover:bg-[#58585C] disabled:opacity-55"
+          >
+            {saving
+              ? 'Saving...'
+              : editingBooking
+                ? 'Save changes'
+                : blocks.length > 1
+                  ? `Save booking (${blocks.length} rooms)`
+                  : 'Save booking'}
+          </button>
+
+          {editingBooking && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="min-h-[46px] w-full rounded-xl border-2 border-[#3A3A3A] bg-white px-5 py-2.5 text-base font-bold text-[#3A3A3A] hover:bg-[#ECEAE5]"
+            >
+              Cancel editing
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+};

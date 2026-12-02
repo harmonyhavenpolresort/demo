@@ -1,0 +1,634 @@
+import type {Booking, BookingFormPayload, Room, SyncQueueItem} from '../types/booking';
+import {
+  computeLocalAvailability,
+  DEFAULT_APPS_SCRIPT_URL,
+  deleteBookingsByIds,
+  enqueueSyncItem,
+  getAllBookings,
+  getSyncQueue,
+  loadWorkspaceMeta,
+  queueOfflineAddBooking,
+  queueOfflineCancelBooking,
+  queueOfflineRoomStatus,
+  queueOfflineUpdateBooking,
+  removeSyncItem,
+  replaceMonthBookingsFromServer,
+  saveWorkspaceMeta,
+} from './offlineDb';
+
+export interface ScriptCallResult<T = Record<string, unknown>> {
+  ok: boolean;
+  expired?: boolean;
+  bridgeMissing?: boolean;
+  networkError?: boolean;
+  message?: string;
+  data?: T;
+  [key: string]: unknown;
+}
+
+let useDirectAppsScript = false;
+
+function isStaticHostingEnvironment(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host.endsWith('.github.io') ||
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.vercel.app')
+  );
+}
+
+function isAllowedAppsScriptUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'script.google.com' || parsed.hostname === 'script.googleusercontent.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function callAppsScriptDirect<T = Record<string, unknown>>(
+  scriptUrl: string,
+  body: Record<string, unknown>,
+): Promise<ScriptCallResult<T>> {
+  if (!isAllowedAppsScriptUrl(scriptUrl)) {
+    return {
+      ok: false,
+      message: 'URL must be a valid https://script.google.com/... Web App URL.',
+    };
+  }
+
+  const response = await fetch(scriptUrl, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: {
+      // text/plain keeps this a CORS simple request so Apps Script handles it cleanly without OPTIONS preflight
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify(body),
+  });
+
+  const text = await response.text();
+  const trimmed = text.trim();
+
+  if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.startsWith('<HTML')) {
+    const missingDoPost =
+      trimmed.includes('doPost') || trimmed.includes('Script function not found') || trimmed.includes('userCodeAppPanel');
+    return {
+      ok: false,
+      bridgeMissing: true,
+      message: missingDoPost
+        ? 'Your Apps Script URL is live, but it does not have the JSON doPost(e) bridge installed yet. Copy the bridge code in setup and deploy a new version.'
+        : 'Apps Script returned HTML instead of JSON. Ensure Web App access is set to "Anyone" and doPost(e) is deployed.',
+    };
+  }
+
+  try {
+    return JSON.parse(trimmed) as ScriptCallResult<T>;
+  } catch {
+    return {
+      ok: false,
+      message: `Unexpected response from Apps Script: ${trimmed.slice(0, 180)}`,
+    };
+  }
+}
+
+export async function callAppsScriptBridge<T = Record<string, unknown>>(
+  action: string,
+  token: string | null,
+  payload: Record<string, unknown> = {},
+  customUrl?: string,
+): Promise<ScriptCallResult<T>> {
+  const meta = await loadWorkspaceMeta();
+  const url = customUrl || meta.scriptUrl || DEFAULT_APPS_SCRIPT_URL;
+  const bodyPayload = {action, token, payload};
+
+  if (useDirectAppsScript || isStaticHostingEnvironment()) {
+    return callAppsScriptDirect<T>(url, bodyPayload);
+  }
+
+  try {
+    const response = await fetch('/api/appscript', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url, action, token, payload}),
+    });
+
+    if (response.status === 404 || response.status === 405) {
+      useDirectAppsScript = true;
+      return callAppsScriptDirect<T>(url, bodyPayload);
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      useDirectAppsScript = true;
+      return callAppsScriptDirect<T>(url, bodyPayload);
+    }
+
+    return (await response.json()) as ScriptCallResult<T>;
+  } catch {
+    // If local/proxy route is unavailable on static hosting, fall back to direct Apps Script call
+    return callAppsScriptDirect<T>(url, bodyPayload);
+  }
+}
+
+export async function probeAppsScriptConnection(scriptUrl: string): Promise<{
+  ok: boolean;
+  reachable: boolean;
+  bridgeInstalled: boolean;
+  message?: string;
+}> {
+  if (useDirectAppsScript || isStaticHostingEnvironment()) {
+    try {
+      const result = await callAppsScriptDirect(scriptUrl, {action: 'ping'});
+      return {
+        ok: Boolean(result.ok || result.pong),
+        reachable: true,
+        bridgeInstalled: Boolean(result.ok || result.pong),
+        message: result.message,
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        reachable: false,
+        bridgeInstalled: false,
+        message: error instanceof Error ? error.message : 'Unable to reach Google Apps Script.',
+      };
+    }
+  }
+
+  try {
+    const response = await fetch('/api/appscript/probe', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url: scriptUrl}),
+    });
+    if (response.status === 404 || response.status === 405) {
+      useDirectAppsScript = true;
+      return probeAppsScriptConnection(scriptUrl);
+    }
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      useDirectAppsScript = true;
+      return probeAppsScriptConnection(scriptUrl);
+    }
+    return response.json() as Promise<{
+      ok: boolean;
+      reachable: boolean;
+      bridgeInstalled: boolean;
+      message?: string;
+    }>;
+  } catch {
+    useDirectAppsScript = true;
+    return probeAppsScriptConnection(scriptUrl);
+  }
+}
+
+export async function fetchFormDataWithCache(token: string | null): Promise<{
+  ok: boolean;
+  expired?: boolean;
+  bridgeMissing?: boolean;
+  offlineFallback?: boolean;
+  rooms: Room[];
+  types: string[];
+  message?: string;
+}> {
+  const cached = await loadWorkspaceMeta();
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return {
+      ok: cached.rooms.length > 0,
+      offlineFallback: true,
+      rooms: cached.rooms,
+      types: cached.types,
+      message: cached.rooms.length > 0 ? undefined : 'Offline with no cached room directory yet.',
+    };
+  }
+
+  try {
+    const res = await callAppsScriptBridge('getFormData', token);
+    if (res.expired) {
+      return {ok: false, expired: true, rooms: cached.rooms, types: cached.types};
+    }
+    if (res.bridgeMissing) {
+      return {
+        ok: false,
+        bridgeMissing: true,
+        rooms: cached.rooms,
+        types: cached.types,
+        message: res.message,
+      };
+    }
+    if (Array.isArray(res.rooms) && Array.isArray(res.types)) {
+      await saveWorkspaceMeta({
+        rooms: res.rooms as Room[],
+        types: res.types as string[],
+        lastSyncAt: Date.now(),
+      });
+      return {
+        ok: true,
+        rooms: res.rooms as Room[],
+        types: res.types as string[],
+      };
+    }
+    return {
+      ok: false,
+      rooms: cached.rooms,
+      types: cached.types,
+      message: res.message || 'Could not load room list.',
+    };
+  } catch {
+    return {
+      ok: cached.rooms.length > 0,
+      offlineFallback: true,
+      rooms: cached.rooms,
+      types: cached.types,
+      message: 'Working from offline cache.',
+    };
+  }
+}
+
+export async function fetchBookingsWithCache(
+  year: number,
+  month: number,
+  token: string | null,
+): Promise<{
+  ok: boolean;
+  expired?: boolean;
+  bridgeMissing?: boolean;
+  offlineFallback?: boolean;
+  bookings: Booking[];
+  showDeposit: boolean;
+  canStatus: boolean;
+  message?: string;
+}> {
+  const meta = await loadWorkspaceMeta();
+  const localAll = await getAllBookings();
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return {
+      ok: true,
+      offlineFallback: true,
+      bookings: localAll,
+      showDeposit: meta.showDeposit,
+      canStatus: meta.canStatus,
+    };
+  }
+
+  try {
+    const res = await callAppsScriptBridge('getBookings', token, {year, month});
+    if (res.expired) {
+      return {
+        ok: false,
+        expired: true,
+        bookings: localAll,
+        showDeposit: meta.showDeposit,
+        canStatus: meta.canStatus,
+      };
+    }
+    if (res.bridgeMissing) {
+      return {
+        ok: false,
+        bridgeMissing: true,
+        bookings: localAll,
+        showDeposit: meta.showDeposit,
+        canStatus: meta.canStatus,
+        message: res.message,
+      };
+    }
+    if (Array.isArray(res.bookings)) {
+      const showDeposit = Boolean(res.showDeposit);
+      const canStatus = Boolean(res.canStatus);
+      await saveWorkspaceMeta({showDeposit, canStatus, lastSyncAt: Date.now()});
+      const merged = await replaceMonthBookingsFromServer(year, month, res.bookings as Booking[]);
+      return {
+        ok: true,
+        bookings: merged,
+        showDeposit,
+        canStatus,
+      };
+    }
+    return {
+      ok: false,
+      bookings: localAll,
+      showDeposit: meta.showDeposit,
+      canStatus: meta.canStatus,
+      message: res.message || 'Failed to load bookings.',
+    };
+  } catch {
+    return {
+      ok: true,
+      offlineFallback: true,
+      bookings: localAll,
+      showDeposit: meta.showDeposit,
+      canStatus: meta.canStatus,
+    };
+  }
+}
+
+export async function fetchAvailableRoomsWithCache(
+  token: string | null,
+  checkIn: string,
+  checkOut: string,
+  roomType: string,
+  excludeId = '',
+): Promise<{
+  rooms: Room[];
+  busy: Record<string, Array<{name: string; ci: string; co: string}>>;
+  offlineFallback?: boolean;
+  expired?: boolean;
+}> {
+  if (!checkIn || !checkOut || checkOut <= checkIn) {
+    return {rooms: [], busy: {}};
+  }
+
+  const meta = await loadWorkspaceMeta();
+  if (meta.demoMode || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    const local = await computeLocalAvailability(checkIn, checkOut, roomType, excludeId);
+    return {...local, offlineFallback: true};
+  }
+
+  try {
+    const res = await callAppsScriptBridge('getAvailableRooms', token, {
+      checkIn,
+      checkOut,
+      type: roomType,
+      excludeId,
+    });
+    if (res.expired) {
+      return {rooms: [], busy: {}, expired: true};
+    }
+    if (Array.isArray(res.rooms)) {
+      return {
+        rooms: res.rooms as Room[],
+        busy: (res.busy as Record<string, Array<{name: string; ci: string; co: string}>>) ?? {},
+      };
+    }
+  } catch {
+    // Fall through to local calculation
+  }
+
+  const local = await computeLocalAvailability(checkIn, checkOut, roomType, excludeId);
+  return {...local, offlineFallback: true};
+}
+
+export async function submitAddBooking(
+  token: string | null,
+  data: BookingFormPayload,
+): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const meta = await loadWorkspaceMeta();
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+  if (!isOnline || meta.demoMode) {
+    await queueOfflineAddBooking(data);
+    return {
+      ok: true,
+      queuedOffline: true,
+      message: meta.demoMode
+        ? 'Saved locally & queued for Apps Script sync when connected.'
+        : 'No internet: booking saved locally and queued to auto-sync when online.',
+    };
+  }
+
+  try {
+    const res = await callAppsScriptBridge('addBooking', token, {data});
+    if (res.expired) {
+      await queueOfflineAddBooking(data);
+      return {
+        ok: false,
+        expired: true,
+        queuedOffline: true,
+        message: 'Session expired. Booking saved in offline queue—sign in again to sync.',
+      };
+    }
+    if (res.networkError || res.bridgeMissing) {
+      await queueOfflineAddBooking(data);
+      return {
+        ok: true,
+        queuedOffline: true,
+        message: 'Apps Script unreachable right now. Booking saved locally and queued for auto-sync.',
+      };
+    }
+    return {
+      ok: Boolean(res.ok),
+      message: String(res.message || (res.ok ? 'Booking saved to Google Sheet.' : 'Could not save booking.')),
+    };
+  } catch {
+    await queueOfflineAddBooking(data);
+    return {
+      ok: true,
+      queuedOffline: true,
+      message: 'Connection interrupted: booking saved locally and queued for auto-sync.',
+    };
+  }
+}
+
+export async function submitUpdateBooking(
+  token: string | null,
+  id: string,
+  data: BookingFormPayload,
+): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const meta = await loadWorkspaceMeta();
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+  if (!isOnline || meta.demoMode || id.startsWith('LOCAL-')) {
+    await queueOfflineUpdateBooking(id, data);
+    return {
+      ok: true,
+      queuedOffline: true,
+      message: 'Changes saved locally and queued for Apps Script auto-sync.',
+    };
+  }
+
+  try {
+    const res = await callAppsScriptBridge('updateBooking', token, {id, data});
+    if (res.expired) {
+      await queueOfflineUpdateBooking(id, data);
+      return {ok: false, expired: true, queuedOffline: true, message: 'Session expired. Saved to offline queue.'};
+    }
+    if (res.networkError || res.bridgeMissing) {
+      await queueOfflineUpdateBooking(id, data);
+      return {ok: true, queuedOffline: true, message: 'Apps Script offline—changes queued for auto-sync.'};
+    }
+    return {
+      ok: Boolean(res.ok),
+      message: String(res.message || (res.ok ? 'Booking updated on Google Sheet.' : 'Update failed.')),
+    };
+  } catch {
+    await queueOfflineUpdateBooking(id, data);
+    return {ok: true, queuedOffline: true, message: 'Connection lost—changes saved locally and queued.'};
+  }
+}
+
+export async function submitRoomStatus(
+  token: string | null,
+  id: string,
+  actionType: 'checkin' | 'checkout',
+): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const meta = await loadWorkspaceMeta();
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+  if (!isOnline || meta.demoMode || id.startsWith('LOCAL-')) {
+    await queueOfflineRoomStatus(id, actionType);
+    return {ok: true, queuedOffline: true, message: 'Status updated locally and queued to sync.'};
+  }
+
+  try {
+    const res = await callAppsScriptBridge('setRoomStatus', token, {id, actionType});
+    if (res.expired) {
+      await queueOfflineRoomStatus(id, actionType);
+      return {ok: false, expired: true, queuedOffline: true, message: 'Session expired. Queued locally.'};
+    }
+    if (res.networkError || res.bridgeMissing) {
+      await queueOfflineRoomStatus(id, actionType);
+      return {ok: true, queuedOffline: true, message: 'Queued locally for auto-sync.'};
+    }
+    return {
+      ok: Boolean(res.ok),
+      message: String(res.message || (res.ok ? 'Room status synced.' : 'Failed to update status.')),
+    };
+  } catch {
+    await queueOfflineRoomStatus(id, actionType);
+    return {ok: true, queuedOffline: true, message: 'Status updated offline and queued for sync.'};
+  }
+}
+
+export async function submitCancelBooking(
+  token: string | null,
+  id: string,
+  whole: boolean,
+): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
+  const meta = await loadWorkspaceMeta();
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+  if (!isOnline || meta.demoMode || id.startsWith('LOCAL-')) {
+    await queueOfflineCancelBooking(id, whole);
+    return {ok: true, queuedOffline: true, message: 'Cancellation saved locally and queued for sync.'};
+  }
+
+  try {
+    const res = await callAppsScriptBridge('cancelBooking', token, {id, whole});
+    if (res.expired) {
+      await queueOfflineCancelBooking(id, whole);
+      return {ok: false, expired: true, queuedOffline: true, message: 'Session expired. Queued locally.'};
+    }
+    if (res.networkError || res.bridgeMissing) {
+      await queueOfflineCancelBooking(id, whole);
+      return {ok: true, queuedOffline: true, message: 'Cancellation queued for auto-sync.'};
+    }
+    return {
+      ok: Boolean(res.ok),
+      message: String(res.message || (res.ok ? 'Booking cancelled on Google Sheet.' : 'Cancel failed.')),
+    };
+  } catch {
+    await queueOfflineCancelBooking(id, whole);
+    return {ok: true, queuedOffline: true, message: 'Cancelled offline and queued for sync.'};
+  }
+}
+
+export interface SyncRunSummary {
+  syncedCount: number;
+  failedCount: number;
+  remainingCount: number;
+  expired?: boolean;
+  bridgeMissing?: boolean;
+  lastError?: string;
+}
+
+export async function syncPendingQueue(token: string | null): Promise<SyncRunSummary> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    const q = await getSyncQueue();
+    return {syncedCount: 0, failedCount: 0, remainingCount: q.length};
+  }
+
+  const queue = await getSyncQueue();
+  if (queue.length === 0) {
+    return {syncedCount: 0, failedCount: 0, remainingCount: 0};
+  }
+
+  let syncedCount = 0;
+  let failedCount = 0;
+  let lastError: string | undefined;
+
+  for (const item of queue) {
+    try {
+      const res = await callAppsScriptBridge(item.action, token, item.payload);
+
+      if (res.expired) {
+        return {
+          syncedCount,
+          failedCount,
+          remainingCount: queue.length - syncedCount,
+          expired: true,
+          lastError: 'Session expired. Sign in again to resume syncing.',
+        };
+      }
+
+      if (res.bridgeMissing) {
+        return {
+          syncedCount,
+          failedCount,
+          remainingCount: queue.length - syncedCount,
+          bridgeMissing: true,
+          lastError: res.message,
+        };
+      }
+
+      if (res.networkError) {
+        return {
+          syncedCount,
+          failedCount,
+          remainingCount: queue.length - syncedCount,
+          lastError: res.message,
+        };
+      }
+
+      if (res.ok) {
+        await removeSyncItem(item.queueId);
+        if (item.tempId) {
+          const all = await getAllBookings();
+          const staleIds = all.filter((b) => b.id === item.tempId || b.id.startsWith(`${item.tempId}-`)).map((b) => b.id);
+          if (staleIds.length > 0) {
+            await deleteBookingsByIds(staleIds);
+          }
+        }
+        syncedCount++;
+      } else {
+        failedCount++;
+        lastError = String(res.message || 'Server rejected change.');
+        const updated: SyncQueueItem = {
+          ...item,
+          attempts: item.attempts + 1,
+          lastError,
+        };
+        await enqueueSyncItem(updated);
+      }
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : 'Network error during sync.';
+      const updated: SyncQueueItem = {
+        ...item,
+        attempts: item.attempts + 1,
+        lastError,
+      };
+      await enqueueSyncItem(updated);
+      return {
+        syncedCount,
+        failedCount: failedCount + 1,
+        remainingCount: queue.length - syncedCount,
+        lastError,
+      };
+    }
+  }
+
+  await saveWorkspaceMeta({lastSyncAt: Date.now(), demoMode: false});
+  const remaining = await getSyncQueue();
+  return {
+    syncedCount,
+    failedCount,
+    remainingCount: remaining.length,
+    lastError,
+  };
+}

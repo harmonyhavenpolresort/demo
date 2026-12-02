@@ -1,0 +1,301 @@
+import React, {useEffect, useMemo, useRef} from 'react';
+import {Check, ChevronLeft, ChevronRight, CloudUpload, DoorOpen, KeyRound, X} from 'lucide-react';
+import {DAYS_SHORT, formatIsoDate, MONTHS, todayIso} from '../lib/dateUtils';
+import type {Booking, Room} from '../types/booking';
+
+interface CalendarGridProps {
+  year: number;
+  month: number;
+  rooms: Room[];
+  bookings: Booking[];
+  showDeposit: boolean;
+  isStaff: boolean;
+  onShiftMonth: (delta: number) => void;
+  onGoToday: () => void;
+  onSelectBooking: (booking: Booking) => void;
+  onQuickBook: (roomNo: string, dateIso: string) => void;
+  onOpenSetup: () => void;
+}
+
+export const CalendarGrid: React.FC<CalendarGridProps> = ({
+  year,
+  month,
+  rooms,
+  bookings,
+  showDeposit,
+  isStaff,
+  onShiftMonth,
+  onGoToday,
+  onSelectBooking,
+  onQuickBook,
+  onOpenSetup,
+}) => {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const today = todayIso();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const daysArray = useMemo(() => Array.from({length: daysInMonth}, (_, i) => i + 1), [daysInMonth]);
+
+  const bookingAt = (roomNo: string, dateIso: string): Booking | null => {
+    for (const b of bookings) {
+      if (b.room === roomNo && b.ci <= dateIso && dateIso < b.co) {
+        return b;
+      }
+    }
+    return null;
+  };
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const currentMonthPrefix = formatIsoDate(year, month, 1).slice(0, 7);
+    if (today.slice(0, 7) === currentMonthPrefix) {
+      const dayNum = Number(today.slice(8));
+      el.scrollLeft = Math.max(0, (dayNum - 3) * 56);
+    } else {
+      el.scrollLeft = 0;
+    }
+  }, [year, month, today]);
+
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-3 py-3 sm:px-6 sm:py-5">
+      {/* Simple Month Navigation Bar matching Apps Script */}
+      <div className="mb-2.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onShiftMonth(-1)}
+          className="flex h-[48px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C]"
+          aria-label="Previous month"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+
+        <h2 className="font-display flex-1 text-center text-xl font-bold text-[#3A3A3A] sm:text-2xl">
+          {MONTHS[month - 1]} {year}
+        </h2>
+
+        <button
+          type="button"
+          onClick={() => onShiftMonth(1)}
+          className="flex h-[48px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C]"
+          aria-label="Next month"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onGoToday}
+          className="h-[48px] min-w-[72px] rounded-xl border-2 border-[#3A3A3A] bg-white px-3 text-sm font-bold text-[#3A3A3A] transition-colors hover:bg-[#ECEAE5] whitespace-nowrap shrink-0"
+        >
+          Today
+        </button>
+      </div>
+
+      {/* Exact Legend matching Apps Script */}
+      <div className="mb-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-[#58585C]">
+        {showDeposit ? (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B5483C]" />
+              <span>Deposit not paid</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#4C7A56]" />
+              <span>Deposit paid</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <KeyRound className="h-3.5 w-3.5 text-[#2F6690]" aria-hidden="true" />
+              <span>Checked in</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <DoorOpen className="h-3.5 w-3.5 text-[#6F6A60]" aria-hidden="true" />
+              <span>Checked out</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#6F6A60]" />
+              <span>Booked</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#2F6690]" />
+              <span>Checked in</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#A9A59B]" />
+              <span>Checked out</span>
+            </span>
+          </>
+        )}
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-xs border border-[#CFCBC2] bg-[#E6EBE1]" />
+          <span>{isStaff ? 'Vacant (tap to book)' : 'Vacant'}</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B08D57]" />
+          <span>Today</span>
+        </span>
+      </div>
+
+      {/* Room Matrix Grid */}
+      {rooms.length === 0 ? (
+        <div className="rounded-xl border-t-4 border-[#B08D57] bg-white p-8 text-center shadow-xs">
+          <h3 className="font-display text-lg font-semibold text-[#3A3A3A]">No Rooms Loaded Yet</h3>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[#6F6A60]">
+            Connect your Google Apps Script link once so Harmony Haven can load your rooms and bookings automatically.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenSetup}
+            className="mt-5 min-h-[44px] rounded-xl bg-[#3A3A3A] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#58585C]"
+          >
+            Open Connection Setup
+          </button>
+        </div>
+      ) : (
+        <div
+          ref={scrollContainerRef}
+          className="overflow-auto rounded-xl bg-white shadow-sm ring-1 ring-[#DAD8D3]"
+        >
+          <table className="w-max min-w-full border-separate border-spacing-0 text-center">
+            <thead>
+              <tr>
+                <th className="font-display sticky top-0 left-0 z-20 min-w-[78px] border-r-2 border-b border-[#C9C6BF] bg-[#3A3A3A] px-2 py-2 text-sm font-normal tracking-widest text-white">
+                  Room
+                </th>
+                {daysArray.map((d) => {
+                  const dateIso = formatIsoDate(year, month, d);
+                  const dow = new Date(year, month - 1, d).getDay();
+                  const isToday = dateIso === today;
+                  const isWeekend = dow === 0 || dow === 6;
+                  return (
+                    <th
+                      key={d}
+                      className={`sticky top-0 z-10 min-w-[56px] border-r border-b border-[#DAD8D3] py-1.5 text-[13px] leading-tight text-white ${
+                        isToday
+                          ? 'bg-[#B08D57] font-bold'
+                          : isWeekend
+                            ? 'bg-[#58585C] font-normal'
+                            : 'bg-[#3A3A3A] font-normal'
+                      }`}
+                    >
+                      <div>{d}</div>
+                      <div className="text-[11px] opacity-90">{DAYS_SHORT[dow]}</div>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rooms.map((room) => {
+                const cells: React.ReactNode[] = [];
+                let day = 1;
+                while (day <= daysInMonth) {
+                  const dateIso = formatIsoDate(year, month, day);
+                  const b = bookingAt(room.no, dateIso);
+
+                  if (b) {
+                    let span = 1;
+                    while (
+                      day + span <= daysInMonth &&
+                      bookingAt(room.no, formatIsoDate(year, month, day + span))?.id === b.id
+                    ) {
+                      span++;
+                    }
+
+                    const isPaid = b.deposit === 'Paid';
+                    let bgClass = 'bg-[#6F6A60]';
+                    if (showDeposit) {
+                      bgClass = isPaid ? 'bg-[#4C7A56]' : 'bg-[#B5483C]';
+                    }
+                    if (b.status === 'Checked-in') {
+                      bgClass = 'bg-[#2F6690]';
+                    } else if (b.status === 'Checked-out') {
+                      bgClass = 'bg-[#A9A59B]';
+                    }
+
+                    cells.push(
+                      <td
+                        key={`${room.no}-${day}`}
+                        colSpan={span}
+                        onClick={() => onSelectBooking(b)}
+                        className={`h-[50px] cursor-pointer border-r border-b border-[#DAD8D3] px-2 text-center text-[13px] font-bold text-white shadow-[inset_2px_0_0_#fff] transition-opacity hover:opacity-90 ${bgClass}`}
+                        title={`${b.name} (${b.status})`}
+                      >
+                        <div className="flex items-center justify-center gap-1 truncate">
+                          {b.status === 'Checked-in' && (
+                            <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          {b.status === 'Checked-out' && (
+                            <DoorOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          {showDeposit && (
+                            isPaid ? (
+                              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            )
+                          )}
+                          <span className="truncate">{b.name}</span>
+                          {b.pendingSync && (
+                            <CloudUpload
+                              className="ml-1 h-3.5 w-3.5 shrink-0 opacity-90"
+                              aria-label="Waiting to upload automatically"
+                            />
+                          )}
+                        </div>
+                      </td>,
+                    );
+                    day += span;
+                  } else {
+                    cells.push(
+                      <td
+                        key={`${room.no}-${day}`}
+                        onClick={isStaff ? () => onQuickBook(room.no, dateIso) : undefined}
+                        aria-label={isStaff ? `Book room ${room.no} on ${dateIso}` : undefined}
+                        className={`h-[50px] border-r border-b border-[#DAD8D3] bg-[#E6EBE1] ${
+                          isStaff ? 'cursor-pointer active:bg-[#CFDAC8] hover:bg-[#DCE4D5]' : ''
+                        }`}
+                      />,
+                    );
+                    day++;
+                  }
+                }
+
+                return (
+                  <tr key={room.no}>
+                    <th className="sticky left-0 z-10 border-r-2 border-b border-[#C9C6BF] bg-white px-2 py-1 text-center align-middle text-[#3A3A3A]">
+                      <div className="font-mono-tabular text-[15px] font-bold leading-tight">{room.no}</div>
+                      <div className="text-[11px] font-normal text-[#888888]">{room.type}</div>
+                    </th>
+                    {cells}
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th className="sticky left-0 z-10 h-[36px] border-r-2 border-[#C9C6BF] bg-[#FAF9F7] px-2 text-xs font-bold text-[#3A3A3A]">
+                  Vacant
+                </th>
+                {daysArray.map((d) => {
+                  const dateIso = formatIsoDate(year, month, d);
+                  const vacantCount = rooms.filter((r) => !bookingAt(r.no, dateIso)).length;
+                  return (
+                    <td
+                      key={`vacant-${d}`}
+                      className="font-mono-tabular h-[36px] border-r border-[#DAD8D3] bg-[#FAF9F7] text-[13px] font-bold text-[#3A3A3A]"
+                    >
+                      {vacantCount}
+                    </td>
+                  );
+                })}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,522 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {CalendarDays, PlusCircle, WifiOff} from 'lucide-react';
+import {BookingForm} from './components/BookingForm';
+import {BookingModal} from './components/BookingModal';
+import {CalendarGrid} from './components/CalendarGrid';
+import {ConnectionSetupModal} from './components/ConnectionSetupModal';
+import {LoginView} from './components/LoginView';
+import {PWAInstallButton} from './components/PWAInstallButton';
+import {useOnlineStatus} from './hooks/useOnlineStatus';
+import {
+  callAppsScriptBridge,
+  fetchBookingsWithCache,
+  fetchFormDataWithCache,
+  submitCancelBooking,
+  submitRoomStatus,
+  syncPendingQueue,
+} from './lib/appscriptClient';
+import {
+  DEFAULT_APPS_SCRIPT_URL,
+  getAllBookings,
+  getSyncQueue,
+  loadSession,
+  loadWorkspaceMeta,
+  saveSession,
+  saveWorkspaceMeta,
+} from './lib/offlineDb';
+import type {Booking, Room, SessionInfo} from './types/booking';
+
+const LOGO_SRC = `${import.meta.env.BASE_URL}assets/aistudio/381344399_1540358480125451_7537977875854717562_n_f34288cd.jpg`;
+
+type ActiveView = 'login' | 'calendar' | 'form';
+
+export default function App() {
+  const isOnline = useOnlineStatus();
+  const now = new Date();
+
+  const [booting, setBooting] = useState(true);
+  const [activeView, setActiveView] = useState<ActiveView>('login');
+  const [session, setSession] = useState<SessionInfo | null>(null);
+  const [loginNotice, setLoginNotice] = useState('');
+
+  const [scriptUrl, setScriptUrl] = useState(DEFAULT_APPS_SCRIPT_URL);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [types, setTypes] = useState<string[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [showDeposit, setShowDeposit] = useState(true);
+  const [canStatus, setCanStatus] = useState(true);
+
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [autoNotice, setAutoNotice] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+  const [prefillRoom, setPrefillRoom] = useState<{roomNo: string; dateIso: string} | null>(null);
+
+  const isStaff = session?.role === 'staff';
+
+  const reloadLocalCache = useCallback(async () => {
+    const [meta, localBookings, localQueue] = await Promise.all([
+      loadWorkspaceMeta(),
+      getAllBookings(),
+      getSyncQueue(),
+    ]);
+    setScriptUrl(meta.scriptUrl);
+    setRooms(meta.rooms);
+    setTypes(meta.types);
+    setShowDeposit(meta.showDeposit);
+    setCanStatus(meta.canStatus);
+    setBookings(localBookings);
+    setPendingCount(localQueue.length);
+    return {meta, localBookings, localQueue};
+  }, []);
+
+  const loadMonthData = useCallback(
+    async (targetYear: number, targetMonth: number, activeSession: SessionInfo | null) => {
+      if (!activeSession) return;
+      const meta = await loadWorkspaceMeta();
+      if (meta.demoMode) {
+        const allLocal = await getAllBookings();
+        setBookings(allLocal);
+        return;
+      }
+
+      const res = await fetchBookingsWithCache(targetYear, targetMonth, activeSession.token);
+      if (res.expired) {
+        await saveSession(null);
+        setSession(null);
+        setActiveView('login');
+        setLoginNotice('Your login has ended. Please sign in again.');
+        return;
+      }
+      setBookings(res.bookings);
+      setShowDeposit(res.showDeposit);
+      setCanStatus(res.canStatus);
+    },
+    [],
+  );
+
+  const enterWorkspace = useCallback(
+    async (nextSession: SessionInfo, skipNetwork = false) => {
+      setSession(nextSession);
+      await saveSession(nextSession);
+      setActiveView('calendar');
+
+      const meta = await loadWorkspaceMeta();
+      if (skipNetwork || meta.demoMode || !navigator.onLine) {
+        await reloadLocalCache();
+        return;
+      }
+
+      const formRes = await fetchFormDataWithCache(nextSession.token);
+      if (formRes.expired) {
+        await saveSession(null);
+        setSession(null);
+        setActiveView('login');
+        setLoginNotice('Your login has ended. Please sign in again.');
+        return;
+      }
+      setRooms(formRes.rooms);
+      setTypes(formRes.types);
+      await loadMonthData(year, month, nextSession);
+      const q = await getSyncQueue();
+      setPendingCount(q.length);
+    },
+    [loadMonthData, month, reloadLocalCache, year],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [{meta}, savedSession] = await Promise.all([reloadLocalCache(), loadSession()]);
+      if (cancelled) return;
+
+      if (savedSession) {
+        if (meta.demoMode || !navigator.onLine) {
+          setSession(savedSession);
+          setActiveView('calendar');
+        } else {
+          try {
+            const check = await callAppsScriptBridge('checkSession', savedSession.token);
+            if (cancelled) return;
+            if (check.ok) {
+              const verifiedSession: SessionInfo = {
+                token: savedSession.token,
+                role: check.role === 'viewer' ? 'viewer' : 'staff',
+                name: String(check.name || savedSession.name),
+                username: savedSession.username,
+                cachedAt: Date.now(),
+              };
+              await enterWorkspace(verifiedSession);
+            } else if (check.networkError || check.bridgeMissing) {
+              setSession(savedSession);
+              setActiveView('calendar');
+            } else {
+              await saveSession(null);
+              setSession(null);
+              setActiveView('login');
+            }
+          } catch {
+            setSession(savedSession);
+            setActiveView('calendar');
+          }
+        }
+      } else {
+        setActiveView('login');
+      }
+      if (!cancelled) setBooting(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runSilentAutoSync = useCallback(async () => {
+    if (!navigator.onLine || !session) return;
+    const meta = await loadWorkspaceMeta();
+    if (meta.demoMode) return;
+
+    const pending = await getSyncQueue();
+    if (pending.length > 0) {
+      const summary = await syncPendingQueue(session.token);
+      await reloadLocalCache();
+      if (summary.syncedCount > 0) {
+        await loadMonthData(year, month, session);
+        setAutoNotice(
+          `Uploaded ${summary.syncedCount} saved ${summary.syncedCount === 1 ? 'change' : 'changes'} to Apps Script.`,
+        );
+        setTimeout(() => setAutoNotice(null), 3500);
+        return;
+      }
+    }
+
+    // Also auto-refresh latest calendar bookings silently from Apps Script
+    await loadMonthData(year, month, session);
+  }, [loadMonthData, month, reloadLocalCache, session, year]);
+
+  // Auto-upload & auto-update whenever internet returns, app regains focus, or every 30s online
+  useEffect(() => {
+    if (!isOnline || !session) return;
+
+    void runSilentAutoSync();
+
+    const intervalId = window.setInterval(() => {
+      void runSilentAutoSync();
+    }, 30000);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void runSilentAutoSync();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [isOnline, session, runSilentAutoSync]);
+
+  const handleLogout = async () => {
+    await saveSession(null);
+    await saveWorkspaceMeta({demoMode: false});
+    setSession(null);
+    setEditingBooking(null);
+    setPrefillRoom(null);
+    setSelectedBooking(null);
+    setLoginNotice('');
+    setActiveView('login');
+  };
+
+  const handleShiftMonth = async (delta: number) => {
+    let nextM = month + delta;
+    let nextY = year;
+    if (nextM > 12) {
+      nextM = 1;
+      nextY += 1;
+    } else if (nextM < 1) {
+      nextM = 12;
+      nextY -= 1;
+    }
+    setYear(nextY);
+    setMonth(nextM);
+    await loadMonthData(nextY, nextM, session);
+  };
+
+  const handleGoToday = async () => {
+    const t = new Date();
+    const ty = t.getFullYear();
+    const tm = t.getMonth() + 1;
+    setYear(ty);
+    setMonth(tm);
+    await loadMonthData(ty, tm, session);
+  };
+
+  const handleQuickBook = (roomNo: string, dateIso: string) => {
+    if (!isStaff) return;
+    setEditingBooking(null);
+    setPrefillRoom({roomNo, dateIso});
+    setActiveView('form');
+  };
+
+  const handleStatusAction = async (bookingId: string, actionType: 'checkin' | 'checkout') => {
+    const res = await submitRoomStatus(session?.token ?? null, bookingId, actionType);
+    if (res.expired && !res.queuedOffline) {
+      await handleLogout();
+      setLoginNotice('Your login has ended. Please sign in again.');
+      return;
+    }
+    setSelectedBooking(null);
+    await reloadLocalCache();
+    if (!res.queuedOffline) {
+      await loadMonthData(year, month, session);
+    }
+    setAutoNotice(res.message);
+    setTimeout(() => setAutoNotice(null), 3500);
+  };
+
+  const handleCancelAction = async (bookingId: string, whole: boolean) => {
+    const res = await submitCancelBooking(session?.token ?? null, bookingId, whole);
+    if (res.expired && !res.queuedOffline) {
+      await handleLogout();
+      setLoginNotice('Your login has ended. Please sign in again.');
+      return;
+    }
+    setSelectedBooking(null);
+    await reloadLocalCache();
+    if (!res.queuedOffline) {
+      await loadMonthData(year, month, session);
+    }
+    setAutoNotice(res.message);
+    setTimeout(() => setAutoNotice(null), 3500);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F2F1EE] pb-20 text-[#2B2B2B] md:pb-8">
+      {/* Harmony Haven Header matching Apps Script (#3A3A3A + #B08D57 gold bottom line) */}
+      <header className="sticky top-0 z-30 border-b-[3px] border-[#B08D57] bg-[#3A3A3A] text-white">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+          <button
+            type="button"
+            onClick={() => setActiveView(session ? 'calendar' : 'login')}
+            className="flex items-center gap-3 text-left shrink-0"
+          >
+            <img
+              src={LOGO_SRC}
+              alt="Harmony Haven"
+              className="h-11 w-11 rounded-full border border-[#B08D57]/60 object-cover shrink-0"
+            />
+            <div>
+              <div className="font-display text-base leading-tight font-normal tracking-[0.2em] text-white sm:text-lg whitespace-nowrap">
+                HARMONY HAVEN
+              </div>
+              <div className="text-[11px] tracking-[0.22em] text-white/75 uppercase">Booking</div>
+            </div>
+          </button>
+
+          {session && (
+            <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
+              <button
+                type="button"
+                onClick={() => setActiveView('calendar')}
+                className={`border-b-2 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  activeView === 'calendar'
+                    ? 'border-[#B08D57] text-white'
+                    : 'border-transparent text-white/70 hover:text-white'
+                }`}
+              >
+                Calendar
+              </button>
+              {isStaff && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingBooking(null);
+                    setPrefillRoom(null);
+                    setActiveView('form');
+                  }}
+                  className={`border-b-2 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    activeView === 'form'
+                      ? 'border-[#B08D57] text-white'
+                      : 'border-transparent text-white/70 hover:text-white'
+                  }`}
+                >
+                  New Booking
+                </button>
+              )}
+            </nav>
+          )}
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <PWAInstallButton />
+            {session && (
+              <div className="text-right text-xs leading-snug text-[#E8E6E1]">
+                <div className="hidden sm:block font-medium">
+                  {isStaff ? session.name : 'View only'}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-md border border-white/55 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/10 whitespace-nowrap"
+                >
+                  Log out
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Quiet automatic status bar only when offline or uploading */}
+      {(!isOnline || pendingCount > 0 || autoNotice) && (
+        <div className="border-b border-[#DAD8D3] bg-[#F7F1E6] px-4 py-2 text-xs font-medium text-[#58585C]">
+          <div className="mx-auto flex max-w-[1440px] items-center gap-2">
+            {!isOnline ? (
+              <>
+                <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#B08D57]" aria-hidden="true" />
+                <span>
+                  Offline — you can keep using Harmony Haven. All changes will upload automatically when internet
+                  returns.
+                </span>
+              </>
+            ) : autoNotice ? (
+              <span>{autoNotice}</span>
+            ) : (
+              <span>Uploading {pendingCount} saved change(s) automatically...</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main>
+        {booting ? (
+          <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-[#6F6A60]">
+            Loading Harmony Haven...
+          </div>
+        ) : activeView === 'login' ? (
+          <LoginView
+            isOnline={isOnline}
+            hasCachedOfflineData={rooms.length > 0}
+            cachedSession={session}
+            initialMessage={loginNotice}
+            onAuthenticated={(s) => void enterWorkspace(s)}
+            onResumeOfflineSession={() => {
+              if (session) setActiveView('calendar');
+            }}
+            onOpenSetup={() => setSetupOpen(true)}
+          />
+        ) : activeView === 'calendar' ? (
+          <CalendarGrid
+            year={year}
+            month={month}
+            rooms={rooms}
+            bookings={bookings}
+            showDeposit={showDeposit}
+            isStaff={Boolean(isStaff)}
+            onShiftMonth={handleShiftMonth}
+            onGoToday={handleGoToday}
+            onSelectBooking={setSelectedBooking}
+            onQuickBook={handleQuickBook}
+            onOpenSetup={() => setSetupOpen(true)}
+          />
+        ) : (
+          <BookingForm
+            token={session?.token ?? null}
+            rooms={rooms}
+            types={types}
+            editingBooking={editingBooking}
+            prefillRoom={prefillRoom}
+            onSaved={async (targetY, targetM, msg) => {
+              setEditingBooking(null);
+              setPrefillRoom(null);
+              setYear(targetY);
+              setMonth(targetM);
+              await reloadLocalCache();
+              await loadMonthData(targetY, targetM, session);
+              setActiveView('calendar');
+              setAutoNotice(msg);
+              setTimeout(() => setAutoNotice(null), 3500);
+            }}
+            onCancel={() => {
+              setEditingBooking(null);
+              setPrefillRoom(null);
+              setActiveView('calendar');
+            }}
+            onExpired={handleLogout}
+          />
+        )}
+      </main>
+
+      {/* Simple 2-Tab Mobile Bottom Bar matching Apps Script */}
+      {session && (
+        <nav
+          className="fixed right-0 bottom-0 left-0 z-40 flex border-t-2 border-[#DAD8D3] bg-white md:hidden pb-safe"
+          aria-label="Mobile navigation"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveView('calendar')}
+            className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold ${
+              activeView === 'calendar'
+                ? 'border-[#B08D57] bg-[#F2F1EE] text-[#3A3A3A]'
+                : 'border-transparent bg-white text-[#8A8A8A]'
+            }`}
+          >
+            <CalendarDays className="mb-0.5 h-5 w-5" aria-hidden="true" />
+            <span>Calendar</span>
+          </button>
+
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingBooking(null);
+                setPrefillRoom(null);
+                setActiveView('form');
+              }}
+              className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold ${
+                activeView === 'form'
+                  ? 'border-[#B08D57] bg-[#F2F1EE] text-[#3A3A3A]'
+                  : 'border-transparent bg-white text-[#8A8A8A]'
+              }`}
+            >
+              <PlusCircle className="mb-0.5 h-5 w-5" aria-hidden="true" />
+              <span>New Booking</span>
+            </button>
+          )}
+        </nav>
+      )}
+
+      {/* Booking Detail Modal */}
+      <BookingModal
+        booking={selectedBooking}
+        isStaff={Boolean(isStaff)}
+        canStatus={canStatus}
+        showDeposit={showDeposit}
+        onClose={() => setSelectedBooking(null)}
+        onEdit={(b) => {
+          setSelectedBooking(null);
+          setEditingBooking(b);
+          setPrefillRoom(null);
+          setActiveView('form');
+        }}
+        onStatusAction={handleStatusAction}
+        onCancelAction={handleCancelAction}
+      />
+
+      {/* One-time Apps Script Connection Modal */}
+      <ConnectionSetupModal
+        open={setupOpen}
+        scriptUrl={scriptUrl}
+        onClose={() => setSetupOpen(false)}
+        onScriptUrlSaved={(next) => setScriptUrl(next)}
+      />
+    </div>
+  );
+}
