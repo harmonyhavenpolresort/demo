@@ -33,6 +33,7 @@ function isStaticHostingEnvironment(): boolean {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname.toLowerCase();
   return (
+    host === 'appassets.androidplatform.net' ||
     host.endsWith('.github.io') ||
     host.endsWith('.pages.dev') ||
     host.endsWith('.netlify.app') ||
