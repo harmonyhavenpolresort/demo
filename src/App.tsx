@@ -299,7 +299,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#F2F1EE] pb-20 text-[#2B2B2B] md:pb-8">
       {/* Harmony Haven Header matching Apps Script (#3A3A3A + #B08D57 gold bottom line) */}
-      <header className="sticky top-0 z-30 border-b-[3px] border-[#B08D57] bg-[#3A3A3A] text-white">
+      <header className="pt-safe sticky top-0 z-30 border-b-[3px] border-[#B08D57] bg-[#3A3A3A] text-white">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <button
             type="button"
@@ -362,7 +362,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-md border border-white/55 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/10 whitespace-nowrap"
+                  className="inline-flex min-h-[36px] items-center rounded-md border border-white/55 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 whitespace-nowrap"
                 >
                   Log out
                 </button>
