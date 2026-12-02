@@ -85,7 +85,7 @@ export const TRANSLATIONS = {
     multiRoomHint: (count: number, rooms: string) =>
       `This booking has ${count} rooms (${rooms}). Name, phone, special request and deposit apply to all of them. Dates, room, guests and status apply to this room only.`,
     guestNameLabel: 'Guest name *',
-    telephoneLabel: 'Telephone',
+    telephoneLabel: 'Telephone *',
     checkInLabel: 'Check-in *',
     checkOutLabel: 'Check-out *',
     nightsLabel: (n: number) => `${n} ${n === 1 ? 'night' : 'nights'}`,
@@ -118,6 +118,7 @@ export const TRANSLATIONS = {
     saveBookingBtn: 'Save booking',
     cancelEditingBtn: 'Cancel editing',
     errGuestName: 'Please enter the guest name.',
+    errPhoneRequired: 'Please enter the telephone number.',
     errDateFormat: 'Please type the dates as DD/MM/YYYY (day / month / year).',
     errChooseRoom: (idx: number) => `Please choose a room for Room ${idx}.`,
     errRoomOccupiedCannotBook: (roomNo: string) =>
@@ -272,7 +273,7 @@ export const TRANSLATIONS = {
     multiRoomHint: (count: number, rooms: string) =>
       `ဤဘိုကင်တွင် အခန်း ${count} ခန်း (${rooms}) ပါဝင်ပါသည်။ အမည်၊ ဖုန်း၊ အထူးတောင်းဆိုချက်နှင့် စရံငွေတို့သည် အခန်းအားလုံးအတွက် ဖြစ်ပြီး ရက်စွဲ၊ အခန်း၊ ဧည့်သည်ဦးရေနှင့် အခြေအနေတို့သည် ဤအခန်းတစ်ခုတည်းအတွက် ဖြစ်ပါသည်။`,
     guestNameLabel: 'ဧည့်သည်အမည် *',
-    telephoneLabel: 'ဖုန်းနံပါတ်',
+    telephoneLabel: 'ဖုန်းနံပါတ် *',
     checkInLabel: 'Check-in ရက် *',
     checkOutLabel: 'Check-out ရက် *',
     nightsLabel: (n: number) => `${n} ည`,
@@ -305,6 +306,7 @@ export const TRANSLATIONS = {
     saveBookingBtn: 'ဘိုကင်သိမ်းမည်',
     cancelEditingBtn: 'ပြင်ဆင်မှု ဖျက်သိမ်းမည်',
     errGuestName: 'ဧည့်သည်အမည် ထည့်ပါ။',
+    errPhoneRequired: 'ဖုန်းနံပါတ် ထည့်ပါ။',
     errDateFormat: 'ရက်စွဲကို DD/MM/YYYY (ရက် / လ / နှစ်) ပုံစံဖြင့် ထည့်ပါ။',
     errChooseRoom: (idx: number) => `အခန်း ${idx} အတွက် အခန်းနံပါတ် ရွေးပါ။`,
     errRoomOccupiedCannotBook: (roomNo: string) =>

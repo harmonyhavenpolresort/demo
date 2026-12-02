@@ -251,6 +251,10 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       setMessage({text: t.errGuestName, tone: 'error'});
       return;
     }
+    if (!phone.trim()) {
+      setMessage({text: t.errPhoneRequired, tone: 'error'});
+      return;
+    }
     if (!ciIso || !coIso) {
       setMessage({text: t.errDateFormat, tone: 'error'});
       return;
