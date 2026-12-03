@@ -214,28 +214,53 @@ export const TRANSLATIONS = {
     // Quick Help & Tips Modal
     helpAriaLabel: 'Quick guide and tips',
     helpTitle: 'Quick Guide & FAQ',
-    helpSubtitle: 'Must-know tips for daily hotel use',
-    helpCloseBtn: 'Got it',
+    helpSubtitle: 'Tap any question below to read',
+    helpCloseBtn: 'Close',
     helpItems: [
       {
-        title: 'Calendar Colors, Tap & Cloud Icon',
-        body: 'Red = unpaid deposit, Green = paid, Blue = checked in, Grey = checked out, Light green = empty. Tap any empty box to book fast, or tap a guest bar to check in/out, edit, or cancel. A small cloud icon means saved offline and waiting to upload.',
+        title: '1. What do the colors & icons mean?',
+        points: [
+          'Red: Booked, deposit NOT paid',
+          'Green: Booked, deposit paid',
+          'Blue: Checked in',
+          'Grey: Checked out',
+          'Light green: Empty room (tap to book)',
+          'Cloud icon: Saved on phone, waiting for internet to upload',
+        ],
       },
       {
-        title: 'Pick Dates Fast & Required Info',
-        body: 'Tap the calendar icon on Check-in / Check-out to pick dates, or tap - / + for nights. Guest name, phone number, and an empty room are required—if a room warns red (occupied), choose another empty room or date.',
+        title: '2. How to add or edit a booking fast?',
+        points: [
+          'New booking: Tap any empty light-green box on the calendar.',
+          'Pick dates fast: Tap the calendar icon on Check-in / Check-out, or tap - / + to change nights.',
+          'Required info: Guest name, phone number, and an empty room.',
+          'Edit or check-in/out: Tap any guest name bar on the calendar.',
+        ],
       },
       {
-        title: 'Prepare Before Internet Goes Out (Important)',
-        body: 'Internet is required to log in. Always sign in while internet is ON (keep Remember me checked and do not tap Log out), and open next month once while online—then you stay ready if internet drops for 2–3 hours or a full day.',
+        title: '3. How to prepare BEFORE internet goes out?',
+        points: [
+          'Login needs internet: Always sign in while internet is still ON.',
+          'Stay signed in: Keep "Remember me" checked and do NOT tap Log out.',
+          'Save next month: Open next month’s calendar once while online.',
+          'Ready offline: You can now keep working if internet drops for hours or a full day.',
+        ],
       },
       {
-        title: 'Offline All Day (1+ Day) & Auto-Upload',
-        body: 'No small limit: you can add, change dates, check in/out, or cancel dozens of bookings offline all day. Everything uploads to Google Sheets in order when internet returns (iPhone / Web: open the app once online; Android APK: uploads even when closed).',
+        title: '4. Can I work offline for 1+ day? How does it upload?',
+        points: [
+          'No small limit: Add bookings, change dates, check in/out, or cancel many times all day offline.',
+          'Android APK: Uploads automatically when internet returns, even if the app is closed.',
+          'iPhone / Web: Open the app once when internet is back so it uploads to Google Sheets.',
+        ],
       },
       {
-        title: 'Red Warning & Important Safety Tips',
-        body: 'If a red warning banner appears after syncing, another staff member booked that room online first—check the calendar and move your guest to an empty room. Do not clear browser/app data while a cloud icon is showing. (6-digit Viewer passcode is view-only.)',
+        title: '5. What if I see a red warning or error?',
+        points: [
+          'Room is occupied (red on form): That room is already booked — pick another empty room or date.',
+          'Red banner after internet returns: Another staff booked that room online first while you were offline — check the calendar and move your guest to an empty room.',
+          'Safety tip: Do not clear app/browser data while a cloud icon is showing. (6-digit Viewer code is view-only.)',
+        ],
       },
     ],
   },
@@ -436,29 +461,54 @@ export const TRANSLATIONS = {
 
     // Quick Help & Tips Modal
     helpAriaLabel: 'အသုံးပြုနည်း လမ်းညွှန်',
-    helpTitle: 'အမြန်လမ်းညွှန်နှင့် အမေးများသောမေးခွန်းများ',
-    helpSubtitle: 'နေ့စဉ်အသုံးပြုရန် မရှိမဖြစ် သိထားသင့်သည်များ',
-    helpCloseBtn: 'နားလည်ပါပြီ',
+    helpTitle: 'အမြန်လမ်းညွှန်နှင့် အမေးအဖြေ',
+    helpSubtitle: 'သိလိုသည့် ခေါင်းစဉ်ကို နှိပ်၍ ဖတ်ရှုပါ',
+    helpCloseBtn: 'ပိတ်မည်',
     helpItems: [
       {
-        title: 'ပြက္ခဒိန် အရောင်များ၊ အမြန်နှိပ်သုံးနည်းနှင့် Cloud ပုံ',
-        body: 'အနီ = စရံမပေးရသေး၊ အစိမ်း = စရံပေးပြီး၊ အပြာ = Check-in ဝင်ပြီး၊ မီးခိုး = Check-out ထွက်ပြီး၊ အစိမ်းနု = အခန်းလွတ်။ အခန်းလွတ်ကိုနှိပ်၍ အမြန်ဘိုကင်လုပ်နိုင်ပြီး ဧည့်သည်နာမည်ကိုနှိပ်၍ Check-in/out၊ ပြင်ဆင်၊ ဖျက်သိမ်းနိုင်သည်။ Cloud ပုံလေးပေါ်နေပါက အင်တာနက်ရချိန်တင်ရန် စောင့်နေခြင်းဖြစ်ပါသည်။',
+        title: '၁။ အရောင်များနှင့် ပုံလေးများက ဘာအဓိပ္ပာယ်လဲ?',
+        points: [
+          'အနီ: ဘိုကင်ရှိ (စရံမပေးရသေး)',
+          'အစိမ်း: ဘိုကင်ရှိ (စရံပေးပြီး)',
+          'အပြာ: Check-in ဝင်ပြီး',
+          'မီးခိုး: Check-out ထွက်ပြီး',
+          'အစိမ်းနု: အခန်းလွတ် (နှိပ်၍ ဘိုကင်လုပ်နိုင်)',
+          'Cloud ပုံ: ဖုန်းထဲတွင် သိမ်းထားပြီး အင်တာနက်ရချိန် တင်ရန်စောင့်နေ',
+        ],
       },
       {
-        title: 'ရက်စွဲအမြန်ရွေးနည်းနှင့် လိုအပ်သောအချက်အလက်',
-        body: 'Check-in / Check-out ဘေးရှိ ပြက္ခဒိန်ပုံကိုနှိပ်၍ ရက်ရွေးပါ သို့မဟုတ် - / + ဖြင့် ညအရေအတွက်ပြောင်းပါ။ ဧည့်သည်အမည်၊ ဖုန်းနံပါတ်နှင့် အခန်းလွတ် ထည့်ရန်လိုပြီး အခန်းမအားကြောင်း အနီပြပါက အခြားအခန်းလွတ် သို့မဟုတ် ရက်ပြောင်းရွေးပါ။',
+        title: '၂။ ဘိုကင်အသစ်ထည့် / ပြင်ဆင်နည်း အမြန်လုပ်ပုံ',
+        points: [
+          'ဘိုကင်အသစ်: ပြက္ခဒိန်ပေါ်ရှိ အခန်းလွတ် အစိမ်းနုကွက်ကို နှိပ်ပါ။',
+          'ရက်စွဲအမြန်ရွေးရန်: Check-in / Check-out ဘေးရှိ ပြက္ခဒိန်ပုံကို နှိပ်ပါ (သို့မဟုတ် - / + ဖြင့် ညအရေအတွက်ပြောင်းပါ)။',
+          'မဖြစ်မနေထည့်ရန်: ဧည့်သည်အမည်၊ ဖုန်းနံပါတ်နှင့် အခန်းလွတ်။',
+          'ပြင်ဆင် / Check-in-out: ပြက္ခဒိန်ပေါ်ရှိ ဧည့်သည်နာမည်ကို နှိပ်ပါ။',
+        ],
       },
       {
-        title: 'အင်တာနက်မပြတ်မီ ကြိုတင်ပြင်ဆင်ထားရန် (အရေးကြီး)',
-        body: 'အကောင့်ဝင်ရန် အင်တာနက်လိုအပ်ပါသည်။ အင်တာနက်ရှိနေစဉ် ကြိုတင် Login ဝင်ထားပါ (Remember me ကို အမှန်ခြစ်ထားပြီး Log out မနှိပ်ပါနှင့်)။ နောက်လပြက္ခဒိန်ကိုလည်း တစ်ကြိမ်ဖွင့်ထားပါက အင်တာနက် ၂-၃ နာရီ သို့မဟုတ် ၁ ရက်ပြတ်သော်လည်း အဆင်ပြေစွာ ဆက်သုံးနိုင်ပါသည်။',
+        title: '၃။ အင်တာနက်မပြတ်မီ ဘာကြိုလုပ်ထားရမလဲ?',
+        points: [
+          'Login ဝင်ရန် အင်တာနက်လို: အင်တာနက်ရှိနေစဉ် ကြိုတင် Login ဝင်ထားပါ။',
+          'အကောင့်မထွက်ပါနှင့်: "Remember me" ကို အမှန်ခြစ်ထားပြီး Log out မနှိပ်ပါနှင့်။',
+          'နောက်လကို ကြိုဖွင့်ပါ: အင်တာနက်ရှိစဉ် နောက်လပြက္ခဒိန်ကို တစ်ကြိမ်ဖွင့်ကြည့်ထားပါ။',
+          'အသင့်ဖြစ်ပါပြီ: အင်တာနက် ၂-၃ နာရီ သို့မဟုတ် ၁ ရက်ပြတ်သော်လည်း ဆက်သုံးနိုင်ပါသည်။',
+        ],
       },
       {
-        title: 'တစ်နေကုန် (၁+ ရက်) အော့ဖ်လိုင်းသုံးခြင်းနှင့် တင်ပုံ',
-        body: 'အရေအတွက် ကန့်သတ်ချက်နည်းနည်းမရှိပါ — တစ်နေကုန် ဘိုကင်အသစ်ထည့်၊ ရက်ပြောင်း၊ Check-in/out နှင့် ဖျက်သိမ်းမှုများစွာ လုပ်နိုင်ပါသည်။ အင်တာနက်ပြန်ရချိန်တွင် Google Sheet သို့ အစီအစဉ်အတိုင်း အလိုအလျောက် တင်ပေးပါမည် (iPhone / Web တွင် အက်ပ်ကို တစ်ကြိမ်ပြန်ဖွင့်ပါ၊ Android APK တွင် ပိတ်ထားသော်လည်း တင်ပေးပါသည်)။',
+        title: '၄။ ၁ ရက်လုံး အော့ဖ်လိုင်းသုံးလို့ရလား? ဘယ်လိုပြန်တက်လဲ?',
+        points: [
+          'ကန့်သတ်ချက်နည်းနည်းမရှိပါ: တစ်နေကုန် ဘိုကင်အသစ်ထည့်၊ ရက်ပြောင်း၊ Check-in/out နှင့် ဖျက်သိမ်းမှုများစွာ လုပ်နိုင်ပါသည်။',
+          'Android APK: အင်တာနက်ပြန်ရချိန်တွင် အက်ပ်ပိတ်ထားသော်လည်း အလိုအလျောက် တင်ပေးပါသည်။',
+          'iPhone / Web: အင်တာနက်ပြန်ရချိန်တွင် အက်ပ်ကို တစ်ကြိမ်ပြန်ဖွင့်ပေးမှ Google Sheet သို့ တက်ပါမည်။',
+        ],
       },
       {
-        title: 'အနီရောင်သတိပေးချက်နှင့် သတိထားရမည့်အချက်များ',
-        body: 'တင်ပြီးချိန် အပေါ်၌ အနီရောင်သတိပေးချက်ပေါ်ပါက အခြားဝန်ထမ်းတစ်ဦးက ထိုအခန်းကို အွန်လိုင်းမှ ဦးစွာဘိုကင်လုပ်ထားပြီးဖြစ်၍ အခြားအခန်းလွတ်သို့ ပြောင်းပေးပါ။ Cloud ပုံရှိနေစဉ် အက်ပ်/ဘရောက်ဇာ Data မဖျက်ပါနှင့်။ (ဂဏန်း ၆ လုံး Viewer အကောင့်သည် ကြည့်ရှုရန်သာ ဖြစ်ပါသည်။)',
+        title: '၅။ အနီရောင်သတိပေးချက် ပေါ်လာလျှင် ဘာလုပ်ရမလဲ?',
+        points: [
+          'ဖောင်ထဲ၌ "အခန်းမအားပါ" ပြလျှင်: ထိုအခန်းတွင် ဧည့်သည်ရှိပြီးသားဖြစ်၍ အခြားအခန်းလွတ် သို့မဟုတ် ရက်ပြောင်းရွေးပါ။',
+          'အင်တာနက်ပြန်ရချိန် အပေါ်၌ အနီသတိပေးချက်ပေါ်လျှင်: သင်အော့ဖ်လိုင်းဖြစ်နေစဉ် အခြားဝန်ထမ်းက ထိုအခန်းကို အွန်လိုင်းမှ ဦးစွာဘိုကင်လုပ်ထားပြီးဖြစ်၍ အခြားအခန်းလွတ်သို့ ပြောင်းပေးပါ။',
+          'သတိထားရန်: Cloud ပုံရှိနေစဉ် အက်ပ်/ဘရောက်ဇာ Data မဖျက်ပါနှင့်။ (ဂဏန်း ၆ လုံး Viewer ကုဒ်သည် ကြည့်ရှုရန်သာ ဖြစ်ပါသည်။)',
+        ],
       },
     ],
   },
