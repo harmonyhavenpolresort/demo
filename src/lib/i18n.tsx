@@ -248,17 +248,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '3. Daily checklist',
-        tone: 'default' as const,
-        swatches: [],
-        lines: [
-          'Room status: When the guest arrives, tap Check in. When they leave, tap Check out. After the room is cleaned, tap Clean.',
-          'After 6:00 PM: If a guest has not arrived yet, tap their phone number on the booking and call to confirm.',
-          'Special request: Please read the Special request carefully for every room.',
-        ],
-      },
-      {
-        title: '4. Get ready while you have internet (important)',
+        title: '3. Get ready while you have internet (important)',
         tone: 'important' as const,
         swatches: [],
         lines: [
@@ -269,7 +259,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '5. If there is no internet',
+        title: '4. If there is no internet',
         tone: 'default' as const,
         swatches: [],
         lines: [
@@ -279,7 +269,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '6. If a room is double-booked',
+        title: '5. If a room is double-booked',
         tone: 'alert' as const,
         swatches: [],
         lines: [
@@ -310,12 +300,20 @@ export const TRANSLATIONS = {
         tone: 'default' as const,
         lines: [
           'View schedule: Check which rooms are occupied (Green), Checked-out (Red) to clean, or Clean (Pink).',
-          'Special request: Please read the Special request carefully for every room.',
           'Bookings: Only reception staff can add, edit, or cancel bookings.',
         ],
       },
       {
-        title: '3. Get ready while you have internet (important)',
+        title: '3. Daily checklist',
+        tone: 'default' as const,
+        lines: [
+          'Room status: When the guest arrives, tap Check in. When they leave, tap Check out. After the room is cleaned, tap Clean.',
+          'After 6:00 PM: If a guest has not arrived yet, tap their phone number on the booking and call to confirm.',
+          'Special request: Please read the Special request carefully for every room.',
+        ],
+      },
+      {
+        title: '4. Get ready while you have internet (important)',
         tone: 'important' as const,
         lines: [
           'Log in with the 6-digit code while you have internet.',
@@ -324,7 +322,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '4. If there is no internet',
+        title: '5. If there is no internet',
         tone: 'default' as const,
         lines: [
           'You can still view all saved room schedules and special requests offline.',
@@ -566,17 +564,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '၃။ နေ့စဉ် လုပ်ဆောင်ရမည့်စာရင်း',
-        tone: 'default' as const,
-        swatches: [],
-        lines: [
-          'အခန်းအခြေအနေ: ဧည့်သည်ရောက်လာရင် Check-in ဝင်မည် နှိပ်ပါ။ ထွက်သွားရင် Check-out ထွက်မည် ပြောင်းပါ။ အခန်းသန့်ရှင်းရေး ပြီးရင် သန့်ရှင်းရေးပြီးပြီ ပြောင်းပေးပါ။',
-          'ညနေ ၆ နာရီကျော်ရင်: ဧည့်သည် မရောက်သေးပါက ဘိုကင်ထဲက ဖုန်းနံပါတ်ကို နှိပ်ပြီး ဆက်သွယ်အတည်ပြုပေးပါ။',
-          'အထူးတောင်းဆိုချက်: အခန်းတိုင်းအတွက် အထူးတောင်းဆိုချက်ကို သေချာဖတ်ပေးပါ။',
-        ],
-      },
-      {
-        title: '၄။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
+        title: '၃။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
         tone: 'important' as const,
         swatches: [],
         lines: [
@@ -587,7 +575,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '၅။ အင်တာနက် မရှိရင်',
+        title: '၄။ အင်တာနက် မရှိရင်',
         tone: 'default' as const,
         swatches: [],
         lines: [
@@ -597,7 +585,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '၆။ အခန်း ထပ်နေရင်',
+        title: '၅။ အခန်း ထပ်နေရင်',
         tone: 'alert' as const,
         swatches: [],
         lines: [
@@ -628,12 +616,20 @@ export const TRANSLATIONS = {
         tone: 'default' as const,
         lines: [
           'အချိန်ဇယား: ဘယ်အခန်းတွေ ဧည့်သည်ရှိလဲ (အစိမ်း)၊ သန့်ရှင်းရေးလုပ်ဖို့ Check-out ထွက်ပြီးပြီလဲ (အနီ)၊ သန့်ရှင်းရေးပြီးပြီလဲ (ပန်းရောင်) ဆိုတာ ကြည့်လို့ရပါတယ်။',
-          'အထူးတောင်းဆိုချက်: အခန်းတိုင်းအတွက် အထူးတောင်းဆိုချက်ကို သေချာဖတ်ပေးပါ။',
           'ဘိုကင်: ဘိုကင်အသစ်ထည့်၊ ပြင်၊ ဖျက်တာတွေကို ဧည့်ကြိုဝန်ထမ်းကပဲ လုပ်လို့ရပါတယ်။',
         ],
       },
       {
-        title: '၃။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
+        title: '၃။ နေ့စဉ် လုပ်ဆောင်ရမည့်စာရင်း',
+        tone: 'default' as const,
+        lines: [
+          'အခန်းအခြေအနေ: ဧည့်သည်ရောက်လာရင် Check-in ဝင်မည် နှိပ်ပါ။ ထွက်သွားရင် Check-out ထွက်မည် ပြောင်းပါ။ အခန်းသန့်ရှင်းရေး ပြီးရင် သန့်ရှင်းရေးပြီးပြီ ပြောင်းပေးပါ။',
+          'ညနေ ၆ နာရီကျော်ရင်: ဧည့်သည် မရောက်သေးပါက ဘိုကင်ထဲက ဖုန်းနံပါတ်ကို နှိပ်ပြီး ဆက်သွယ်အတည်ပြုပေးပါ။',
+          'အထူးတောင်းဆိုချက်: အခန်းတိုင်းအတွက် အထူးတောင်းဆိုချက်ကို သေချာဖတ်ပေးပါ။',
+        ],
+      },
+      {
+        title: '၄။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
         tone: 'important' as const,
         lines: [
           'အင်တာနက်ရှိတုန်း ကုဒ် ၆ လုံးနဲ့ အကောင့်ဝင်ထားပါ။',
@@ -642,7 +638,7 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '၄။ အင်တာနက် မရှိရင်',
+        title: '၅။ အင်တာနက် မရှိရင်',
         tone: 'default' as const,
         lines: [
           'ဖုန်းထဲ သိမ်းထားပြီးသား အခန်းအချိန်ဇယားတွေနဲ့ အထူးတောင်းဆိုချက်တွေကို ဆက်ကြည့်လို့ရပါတယ်။',

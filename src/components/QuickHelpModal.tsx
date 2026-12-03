@@ -20,8 +20,8 @@ interface QuickHelpModalProps {
   onClose: () => void;
 }
 
-const STAFF_ICONS = [CalendarDays, Calendar, ClipboardCheck, Lock, WifiOff, AlertTriangle];
-const VIEWER_ICONS = [CalendarDays, Eye, Lock, WifiOff];
+const STAFF_ICONS = [CalendarDays, Calendar, Lock, WifiOff, AlertTriangle];
+const VIEWER_ICONS = [CalendarDays, Eye, ClipboardCheck, Lock, WifiOff];
 
 function renderTextWithCloudIcon(text: string): React.ReactNode {
   if (!text.includes('[cloud]')) return text;
