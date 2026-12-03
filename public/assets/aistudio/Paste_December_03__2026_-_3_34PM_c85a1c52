@@ -1,0 +1,861 @@
+/**
+ * Haven Booking - internal web app (Google Apps Script)
+ * Files in this project: Code.gs (this file) + Index.html
+ * Google Sheet tabs used: Bookings and Rooms
+ *
+ * SECURITY MODEL
+ *  - Nothing can be seen without signing in:
+ *      staff        = username + password (can add, edit, cancel)
+ *      view-only    = the 6-digit passcode set by the owner (can look, and press Check in / Check out;
+ *                     cannot add, edit or cancel bookings)
+ *  - Passwords and the passcode are never stored as text, only as salted hashes.
+ *  - Every change is checked here on the server, so the web page alone
+ *    cannot be used to save or change a booking without a valid login.
+ *  - A login lasts SESSION_DAYS days on the same phone/tablet.
+ *  - 5 wrong passwords for one username (or 5 wrong passcodes) = locked for 10 minutes.
+ *
+ * BOOKINGS TAB COLUMNS
+ *  A Booking ID | B Name | C Phone | D Check-in | E Check-out | F Nights (formula)
+ *  G Room Type | H Room No. | I Guests | J Special Request | K Status | L Created At
+ *  M Check (formula)  - then, in any later columns, found by their HEADING:
+ *  "Group ID" | "Deposit" | "Deposit Amount (MMK)"   (amounts are in Myanmar Kyat)
+ *  One row = one room. Several rooms booked together share the same Group ID.
+ *  The deposit status is kept on every row of a group; the amount only once.
+ *  If those three headings are missing, they are added in the next free columns
+ *  the first time the website runs (nothing already in the sheet is overwritten).
+ *
+ * CANCELLING: a cancelled room is copied to the "Cancelled" tab and its line is emptied on the
+ *  Bookings tab, so the Bookings tab never fills up with cancelled lines.
+ *
+ * Create staff logins from the Google Sheet menu:
+ *   Hotel > Staff logins > Add or change a staff login
+ * Set the 6-digit view-only passcode from the Google Sheet menu:
+ *   Hotel > View-only passcode > Set or change the 6-digit passcode
+ *
+ * Dates are shown as DD/MM/YYYY. Inside the code they travel as yyyy-mm-dd.
+ */
+
+const SHEET_BOOKINGS = 'Bookings';
+const SHEET_ROOMS = 'Rooms';
+const SHEET_CANCELLED = 'Cancelled';   // cancelled bookings are moved here (created automatically)
+const CANCEL_HEADERS = ['Booking ID', 'Guest Name', 'Telephone', 'Check-in', 'Check-out', 'Nights', 'Room Type', 'Room No.',
+  'Guests', 'Special Request', 'Status', 'Created At', 'Cancelled At', 'Cancelled By', 'Group ID', 'Deposit', 'Deposit Amount (MMK)'];
+const MAX_ROWS = 500;             // last row used on the Bookings tab
+const FIXED_COLS = 13;            // columns A..M are the standard booking columns
+const MAX_ROOMS_PER_BOOKING = 10;
+const SESSION_DAYS = 30;          // how long a staff login is remembered
+const VIEWER_SESSION_DAYS = 30;   // how long a view-only passcode entry is remembered
+const VIEWER_SEES_NAMES = true;   // false = view-only users see "Booked" instead of guest names
+const VIEWER_SEES_DEPOSIT = false;// true = view-only users also see the red/green deposit colours
+const MAX_FAILS = 5;              // wrong passwords before a temporary lock
+const LOCK_SECONDS = 600;         // length of that lock (10 minutes)
+const STATUSES = ['Pending', 'Confirmed', 'Checked-in', 'Checked-out'];
+const VIEWER_CAN_UPDATE_STATUS = true;   // true = view-only passcode holders (housekeeping) get Check in / Check out buttons
+const CHECKOUT_FREES_ROOM_EARLY = true;  // true = checking out before the planned date frees the room from today
+
+/* ------------------------------------------------------------------ */
+/*  Web app + menu                                                     */
+/* ------------------------------------------------------------------ */
+
+function doGet(e) {
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle('Haven Booking')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function onOpen() {
+  const ui = SpreadsheetApp.getUi();
+  ui.createMenu('Hotel')
+    .addSubMenu(ui.createMenu('Staff logins')
+      .addItem('Add or change a staff login', 'adminSetUser')
+      .addItem('Remove a staff login', 'adminRemoveUser')
+      .addItem('Show staff usernames', 'adminListUsers')
+      .addItem('Sign out all devices', 'adminSignOutAll'))
+    .addSubMenu(ui.createMenu('View-only passcode')
+      .addItem('Set or change the 6-digit passcode', 'adminSetViewCode')
+      .addItem('Turn off view-only access', 'adminRemoveViewCode'))
+    .addItem('Move cancelled bookings to Cancelled tab', 'archiveCancelledNow')
+    .addItem('Repair drop-downs and formats', 'setupSheet')
+    .addToUi();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Staff accounts (run from the sheet menu by the owner)              */
+/* ------------------------------------------------------------------ */
+
+function adminSetUser() {
+  const ui = SpreadsheetApp.getUi();
+  const a = ui.prompt('Staff login', 'Type a username (3-20 letters or numbers, no spaces):', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const name = a.getResponseText().trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,20}$/.test(name)) {
+    ui.alert('The username must be 3-20 letters or numbers, with no spaces. Please try again.');
+    return;
+  }
+  const p = ui.prompt('Staff login', 'Type a password for "' + name + '" (at least 6 characters):', ui.ButtonSet.OK_CANCEL);
+  if (p.getSelectedButton() !== ui.Button.OK) return;
+  const pw = p.getResponseText();
+  if (pw.length < 6) {
+    ui.alert('The password must have at least 6 characters. Please try again.');
+    return;
+  }
+  const users = getUsers_();
+  const salt = Utilities.getUuid();
+  users[name] = { salt: salt, hash: hash_(salt, pw), display: name };
+  saveUsers_(users);
+  ui.alert('Saved. "' + name + '" can now sign in on the website.\n\n(If this was a password change, that person is signed out on all devices.)');
+}
+
+function adminRemoveUser() {
+  const ui = SpreadsheetApp.getUi();
+  const users = getUsers_();
+  const names = Object.keys(users);
+  if (!names.length) { ui.alert('There are no staff logins yet.'); return; }
+  const a = ui.prompt('Remove a staff login', 'Current logins: ' + names.join(', ') + '\n\nType the username to remove:', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const name = a.getResponseText().trim().toLowerCase();
+  if (!users[name]) { ui.alert('No login called "' + name + '".'); return; }
+  delete users[name];
+  saveUsers_(users);
+  ui.alert('Removed "' + name + '". That person is signed out everywhere.');
+}
+
+function adminListUsers() {
+  const names = Object.keys(getUsers_());
+  const view = getViewer_() ? 'The 6-digit view-only passcode is SET.' : 'The 6-digit view-only passcode is NOT set (nobody can view without a staff login).';
+  SpreadsheetApp.getUi().alert((names.length ? 'Staff logins:\n\n' + names.join('\n') : 'There are no staff logins yet.') + '\n\n' + view);
+}
+
+function adminSetViewCode() {
+  const ui = SpreadsheetApp.getUi();
+  const a = ui.prompt('View-only passcode',
+    'Type a 6-digit number (numbers only). People who know it can LOOK at the calendar and press Check in / Check out on a room (housekeeping), but cannot add, edit or cancel bookings:', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const code = a.getResponseText().trim();
+  if (!/^\d{6}$/.test(code)) {
+    ui.alert('The passcode must be exactly 6 digits, for example 482913. Please try again.');
+    return;
+  }
+  const salt = Utilities.getUuid();
+  saveViewer_({ salt: salt, hash: hash_(salt, code) });
+  ui.alert('Saved. View-only users now type this 6-digit passcode on the website.\n\n(If this was a change, everyone who used the old passcode must type the new one.)');
+}
+
+function adminRemoveViewCode() {
+  const ui = SpreadsheetApp.getUi();
+  if (!getViewer_()) { ui.alert('There is no view-only passcode set.'); return; }
+  PropertiesService.getScriptProperties().deleteProperty('VIEWER');
+  ui.alert('View-only access is now OFF. Only staff with a username and password can see the calendar.');
+}
+
+function adminSignOutAll() {
+  PropertiesService.getScriptProperties().setProperty('SECRET', newSecret_());
+  SpreadsheetApp.getUi().alert('Everyone has been signed out. Staff will need to type their password again.');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Login / session                                                    */
+/* ------------------------------------------------------------------ */
+
+/** Called from the login page. Returns {ok, token, name} or {ok:false, message}. */
+function login(username, password) {
+  const u = String(username || '').trim().toLowerCase().slice(0, 30);
+  const pw = String(password || '');
+  const cache = CacheService.getScriptCache();
+  const key = 'fail_' + u.replace(/[^a-z0-9._-]/g, '_');
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= MAX_FAILS) {
+    return { ok: false, message: 'Too many wrong attempts. Please wait 10 minutes and try again.' };
+  }
+  const users = getUsers_();
+  if (!Object.keys(users).length) {
+    return { ok: false, message: 'No staff login has been created yet. The owner can add one in the Google Sheet: Hotel > Staff logins.' };
+  }
+  const rec = users[u];
+  const good = !!rec && safeEq_(hash_(rec.salt, pw), rec.hash);
+  if (!good) {
+    cache.put(key, String(fails + 1), LOCK_SECONDS);
+    Utilities.sleep(700);
+    return { ok: false, message: 'Wrong username or password.' };
+  }
+  cache.remove(key);
+  return { ok: true, token: makeToken_(u, rec), name: rec.display || u, role: 'staff' };
+}
+
+/** Called from the login page when someone types the 6-digit view-only passcode. */
+function viewerLogin(code) {
+  const c = String(code || '').trim();
+  const cache = CacheService.getScriptCache();
+  const key = 'vfail_code';
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= MAX_FAILS) {
+    return { ok: false, message: 'Too many wrong attempts. Please wait 10 minutes and try again.' };
+  }
+  const rec = getViewer_();
+  if (!rec) {
+    return { ok: false, message: 'View-only access has not been set up yet. Please ask the owner, or sign in as staff.' };
+  }
+  if (!/^\d{6}$/.test(c) || !safeEq_(hash_(rec.salt, c), rec.hash)) {
+    cache.put(key, String(fails + 1), LOCK_SECONDS);
+    Utilities.sleep(700);
+    return { ok: false, message: 'Wrong passcode.' };
+  }
+  cache.remove(key);
+  return { ok: true, token: makeViewerToken_(rec), role: 'viewer' };
+}
+
+/** Lets the page skip the login screen when the saved token is still valid. */
+function checkSession(token) {
+  const auth = verify_(token);
+  if (auth) return { ok: true, role: 'staff', name: auth.name };
+  if (verifyViewer_(token)) return { ok: true, role: 'viewer', name: '' };
+  return { ok: false };
+}
+
+const VIEWER_TAG = '~viewer';   // a staff username can never contain "~"
+
+function makeViewerToken_(rec) {
+  const payload = VIEWER_TAG + '|' + (Date.now() + VIEWER_SESSION_DAYS * 86400000);
+  return payload + '|' + sign_(payload, rec);
+}
+
+function verifyViewer_(token) {
+  if (!token) return false;
+  const parts = String(token).split('|');
+  if (parts.length !== 3 || parts[0] !== VIEWER_TAG) return false;
+  const rec = getViewer_();
+  if (!rec || !(Number(parts[1]) > Date.now())) return false;
+  return safeEq_(sign_(parts[0] + '|' + parts[1], rec), parts[2]);
+}
+
+/** 'staff', 'viewer' or '' (not signed in). */
+function role_(token) {
+  if (verify_(token)) return 'staff';
+  return verifyViewer_(token) ? 'viewer' : '';
+}
+
+function makeToken_(u, rec) {
+  const exp = Date.now() + SESSION_DAYS * 86400000;
+  const payload = u + '|' + exp;
+  return payload + '|' + sign_(payload, rec);
+}
+
+/** Returns {user, name} for a valid token, otherwise null. */
+function verify_(token) {
+  if (!token) return null;
+  const parts = String(token).split('|');
+  if (parts.length !== 3) return null;
+  const u = parts[0], exp = Number(parts[1]);
+  const rec = getUsers_()[u];
+  if (!rec || !(exp > Date.now())) return null;
+  if (!safeEq_(sign_(u + '|' + parts[1], rec), parts[2])) return null;
+  return { user: u, name: rec.display || u };
+}
+
+/** Signature depends on the secret AND the user's password hash, so a password change signs the user out. */
+function sign_(payload, rec) {
+  const sig = Utilities.computeHmacSha256Signature(payload, getSecret_() + '|' + rec.hash);
+  return toHex_(sig);
+}
+
+const EXPIRED = { ok: false, expired: true, message: 'Your login has ended. Please sign in again.' };
+
+/* ------------------------------------------------------------------ */
+/*  Bookings sheet access                                              */
+/* ------------------------------------------------------------------ */
+
+let cols_ = null;   // {group, dep, amt, last} = column numbers, found by heading
+
+/** Finds (or adds) the Group ID / Deposit / Deposit Amount columns by their headings. */
+function ensureColumns_(sh) {
+  if (cols_) return cols_;
+  const labels = ['Group ID', 'Deposit', 'Deposit Amount (MMK)'];
+  const keys = ['group id', 'deposit', 'deposit amount'];   // a heading may carry a suffix like " (MMK)"
+  const width = Math.max(sh.getLastColumn(), FIXED_COLS);
+  const header = sh.getRange(1, 1, 1, width).getDisplayValues()[0].map(h => String(h).trim().toLowerCase());
+  let next = FIXED_COLS;                                   // last column that is already in use
+  header.forEach((h, i) => { if (h !== '') next = Math.max(next, i + 1); });
+  const found = keys.map(k => header.findIndex(h => h === k || h.indexOf(k + ' (') === 0) + 1);   // 0 = not there yet
+  found.forEach((c, k) => {
+    if (c) return;
+    next += 1;
+    if (next > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), next - sh.getMaxColumns());
+    sh.getRange(1, next).setValue(labels[k]);
+    found[k] = next;
+    try { sh.getRange(1, FIXED_COLS).copyTo(sh.getRange(1, next), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) {}
+    try {
+      sh.setColumnWidth(next, k === 2 ? 115 : 90);
+      if (k === 1) {
+        sh.getRange(2, next, MAX_ROWS - 1, 1).setDataValidation(
+          SpreadsheetApp.newDataValidation().requireValueInList(['Paid', 'Not paid'], true).setAllowInvalid(false).build());
+      }
+      if (k === 2) sh.getRange(2, next, MAX_ROWS - 1, 1).setNumberFormat('#,##0');
+    } catch (e) {}
+  });
+  cols_ = { group: found[0], dep: found[1], amt: found[2], last: Math.max(next, found[0], found[1], found[2]) };
+  return cols_;
+}
+
+function bookingsSheet_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_BOOKINGS);
+  ensureColumns_(sh);
+  return sh;
+}
+
+/** Every booking row as an object (row = sheet row number). Dates are yyyy-mm-dd text. */
+function readBookings_() {
+  const sh = bookingsSheet_();
+  const c = cols_;
+  const v = sh.getRange(2, 1, MAX_ROWS - 1, c.last).getDisplayValues();
+  const out = [];
+  v.forEach((r, i) => {
+    if (r[0] === '') return;
+    out.push({
+      row: i + 2, id: r[0], name: r[1], phone: r[2],
+      ci: normDate_(r[3]), co: normDate_(r[4]),
+      type: r[6], room: r[7], guests: r[8], request: r[9], status: r[10],
+      group: r[c.group - 1] || r[0],
+      deposit: r[c.dep - 1] === 'Paid' ? 'Paid' : 'Not paid',
+      amount: parseAmount_(r[c.amt - 1])
+    });
+  });
+  return out;
+}
+
+/** The deposit amount of a reservation: the first amount found on its active rooms. */
+function groupAmount_(rows) {
+  const active = rows.filter(b => b.status !== 'Cancelled');
+  const pick = active.find(b => b.amount !== '') || rows.find(b => b.amount !== '');
+  return pick ? pick.amount : '';
+}
+
+/* ------------------------------------------------------------------ */
+/*  Reading data (staff and view-only passcode holders)                */
+/* ------------------------------------------------------------------ */
+
+/** Rooms and room types - for the page (needs any valid sign-in). */
+function getFormData(token) {
+  if (!role_(token)) return EXPIRED;
+  return roomData_();
+}
+
+function roomData_() {
+  const rs = SpreadsheetApp.getActive().getSheetByName(SHEET_ROOMS);
+  const rooms = rs.getRange(2, 1, 25, 5).getDisplayValues()
+    .filter(r => r[0] !== '' && r[1] !== '')
+    .map(r => ({ no: r[0], type: r[1], max: Number(r[3]) || 2 }));
+  const types = rs.getRange(2, 8, 10, 1).getDisplayValues()
+    .map(r => r[0]).filter(String);
+  return { rooms: rooms, types: types };
+}
+
+/**
+ * Bookings touching a month. Staff (valid token) get everything.
+ * Viewers get name, room, dates and status only - no phone, requests or deposit amount,
+ * and no deposit colours unless VIEWER_SEES_DEPOSIT is true.
+ */
+function getBookings(year, month, token) {
+  const role = role_(token);
+  year = Math.floor(Number(year)); month = Math.floor(Number(month));
+  if (!role || !(year >= 2000 && year <= 2100 && month >= 1 && month <= 12)) {
+    return { expired: !role, staff: false, showDeposit: false, bookings: [] };
+  }
+  const staff = role === 'staff';
+  const first = year + '-' + p2_(month) + '-01';
+  const ny = month === 12 ? year + 1 : year;
+  const nm = month === 12 ? 1 : month + 1;
+  const next = ny + '-' + p2_(nm) + '-01';
+  const all = readBookings_();
+  const active = all.filter(b => b.status !== 'Cancelled');
+  const showDeposit = staff || VIEWER_SEES_DEPOSIT;
+
+  const bookings = active
+    .filter(b => b.ci && b.co && b.ci < next && b.co > first)
+    .map(b => {
+      const base = {
+        id: b.id, name: (staff || VIEWER_SEES_NAMES) ? b.name : 'Booked',
+        ci: b.ci, co: b.co, type: b.type, room: b.room, status: b.status,
+        deposit: showDeposit ? b.deposit : ''
+      };
+      if (!staff) {
+        return Object.assign(base, { phone: b.phone, guests: '', request: b.request, group: '', rooms: [], depositAmount: '' });
+      }
+      return Object.assign(base, {
+        phone: b.phone, guests: b.guests, request: b.request, group: b.group,
+        rooms: active.filter(x => x.group === b.group).map(x => x.room),
+        depositAmount: groupAmount_(all.filter(x => x.group === b.group))
+      });
+    });
+  return { staff: staff, expired: false, showDeposit: showDeposit, canStatus: staff || VIEWER_CAN_UPDATE_STATUS, bookings: bookings };
+}
+
+/**
+ * Rooms of one type that are free for the whole stay (excludeId = booking being edited).
+ * Returns {ok, rooms: [free rooms], busy: {roomNo: [{name, ci, co}]}} - busy lists who
+ * is occupying each room of this type during the chosen dates.
+ */
+function getAvailableRooms(token, checkIn, checkOut, roomType, excludeId) {
+  if (!verify_(token)) return EXPIRED;
+  const all = roomData_().rooms.filter(r => r.type === roomType);
+  if (!valid_(checkIn) || !valid_(checkOut) || checkOut <= checkIn) return { ok: true, rooms: all, busy: {} };
+  const active = readBookings_().filter(b => b.status !== 'Cancelled' && b.id !== excludeId);
+  const free = [], busy = {};
+  all.forEach(r => {
+    const hits = active.filter(b => b.room === r.no && b.ci < checkOut && b.co > checkIn);
+    if (hits.length) busy[r.no] = hits.map(b => ({ name: b.name, ci: b.ci, co: b.co }));
+    else free.push(r);
+  });
+  return { ok: true, rooms: free, busy: busy };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Validation                                                         */
+/* ------------------------------------------------------------------ */
+
+/** Guest-level fields shared by all rooms of a booking. */
+function checkGuest_(d) {
+  const name = clean_(d.name).slice(0, 60);
+  if (!name) return { error: 'Please fill in the guest name.' };
+  if (!valid_(d.checkIn) || !valid_(d.checkOut)) return { error: 'Please choose check-in and check-out dates.' };
+  if (d.checkOut <= d.checkIn) return { error: 'Check-out must be after check-in.' };
+  const amount = parseAmountInput_(d.depositAmount);
+  if (amount === null) return { error: 'The deposit amount must be a number (or leave it blank).' };
+  return {
+    name: name, phone: cleanPhone_(d.phone), request: clean_(d.request).slice(0, 300),
+    deposit: d.deposit === 'Paid' ? 'Paid' : 'Not paid', amount: amount
+  };
+}
+
+/** One room: exists, enough beds, free for the dates, not chosen twice. */
+function checkRoom_(roomNo, guests, ci, co, existing, roomList, chosen) {
+  if (!roomNo) return { error: 'Please choose a room for every room line.' };
+  const room = roomList.find(r => r.no === String(roomNo));
+  if (!room) return { error: 'Room ' + roomNo + ' was not found.' };
+  if (chosen.indexOf(room.no) >= 0) return { error: 'Room ' + room.no + ' was chosen twice.' };
+  const g = Math.max(1, Number(guests) || 1);
+  if (g > room.max) return { error: 'Room ' + room.no + ' allows a maximum of ' + room.max + ' guests.' };
+  const clash = existing.some(b => b.room === room.no && b.ci < co && b.co > ci);
+  if (clash) return { error: 'Room ' + room.no + ' is already booked for those dates.' };
+  return { room: room, guests: g };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Changing data (staff only)                                         */
+/* ------------------------------------------------------------------ */
+
+function setFormats_(sh, row) {
+  sh.getRange(row, 3).setNumberFormat('@');
+  sh.getRange(row, 4, 1, 2).setNumberFormat('dd/mm/yyyy');
+  sh.getRange(row, 8).setNumberFormat('@');
+  sh.getRange(row, 12).setNumberFormat('dd/mm/yyyy hh:mm');
+}
+
+/** Saves one booking made of 1 or more rooms (d.rooms = [{room, guests}, ...]). */
+function addBooking(token, d) {
+  if (!verify_(token)) return EXPIRED;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const g = checkGuest_(d);
+    if (g.error) return { ok: false, message: g.error };
+    const list = Array.isArray(d.rooms) ? d.rooms : [];
+    if (!list.length) return { ok: false, message: 'Please choose at least one room.' };
+    if (list.length > MAX_ROOMS_PER_BOOKING) return { ok: false, message: 'A booking can have up to ' + MAX_ROOMS_PER_BOOKING + ' rooms.' };
+
+    const roomList = roomData_().rooms;
+    const existing = readBookings_().filter(b => b.status !== 'Cancelled');
+    const picked = [], chosen = [];
+    for (let i = 0; i < list.length; i++) {
+      const c = checkRoom_(list[i].room, list[i].guests, d.checkIn, d.checkOut, existing, roomList, chosen);
+      if (c.error) return { ok: false, message: c.error };
+      chosen.push(c.room.no);
+      picked.push(c);
+    }
+
+    const sh = bookingsSheet_();
+    const ids = sh.getRange(2, 1, MAX_ROWS - 1, 1).getDisplayValues();
+    const rows = [];
+    ids.forEach((r, i) => { if (r[0] === '' && rows.length < picked.length) rows.push(i + 2); });
+    if (rows.length < picked.length) return { ok: false, message: 'The Bookings tab is full (500 rows).' };
+
+    let max = 0;
+    ids.forEach(r => { const m = String(r[0]).match(/^BK(\d+)$/); if (m) max = Math.max(max, +m[1]); });
+    // IDs already used by cancelled (archived) bookings are never given out again
+    const arch = SpreadsheetApp.getActive().getSheetByName(SHEET_CANCELLED);
+    if (arch && arch.getLastRow() > 1) {
+      arch.getRange(2, 1, arch.getLastRow() - 1, 1).getValues()
+        .forEach(r => { const m = String(r[0]).match(/^BK(\d+)$/); if (m) max = Math.max(max, +m[1]); });
+    }
+    const newIds = picked.map((c, k) => 'BK' + String(max + 1 + k).padStart(4, '0'));
+    const group = newIds[0];
+
+    picked.forEach((c, k) => {
+      const row = rows[k];
+      setFormats_(sh, row);
+      // Nights (column F) and Check (column M) are formulas - never overwritten
+      sh.getRange(row, 1, 1, 5).setValues([[newIds[k], g.name, g.phone, serial_(d.checkIn), serial_(d.checkOut)]]);
+      sh.getRange(row, 7, 1, 5).setValues([[c.room.type, c.room.no, c.guests, g.request, g.deposit === 'Paid' ? 'Confirmed' : 'Pending']]);
+      sh.getRange(row, 12).setValue(new Date());
+      sh.getRange(row, cols_.group).setValue(group);
+      sh.getRange(row, cols_.dep).setValue(g.deposit);
+      sh.getRange(row, cols_.amt).setValue(k === 0 ? g.amount : '');
+    });
+    return {
+      ok: true,
+      message: 'Saved ' + newIds.join(', ') + ' - Room' + (picked.length > 1 ? 's ' : ' ') + chosen.join(', ')
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Edits one room of a booking (d.rooms[0], dates, status).
+ * Name, phone, special request and deposit are applied to every room of the same booking.
+ */
+function updateBooking(token, id, d) {
+  if (!verify_(token)) return EXPIRED;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const all = readBookings_();
+    const me = all.find(b => b.id === id);
+    if (!me) return { ok: false, message: 'Booking not found.' };
+    if (me.status === 'Cancelled') return { ok: false, message: 'This booking was cancelled and cannot be edited.' };
+
+    const g = checkGuest_(d);
+    if (g.error) return { ok: false, message: g.error };
+    const x = (Array.isArray(d.rooms) && d.rooms[0]) || {};
+    const existing = all.filter(b => b.status !== 'Cancelled' && b.id !== id);
+    const c = checkRoom_(x.room, x.guests, d.checkIn, d.checkOut, existing, roomData_().rooms, []);
+    if (c.error) return { ok: false, message: c.error };
+    // Pending / Confirmed follow the deposit: not paid = Pending, paid = Confirmed.
+    const follow = s => (s === 'Pending' || s === 'Confirmed') ? (g.deposit === 'Paid' ? 'Confirmed' : 'Pending') : s;
+    const status = follow(STATUSES.indexOf(d.status) >= 0 ? d.status : me.status);
+
+    const sh = bookingsSheet_();
+    setFormats_(sh, me.row);
+    sh.getRange(me.row, 2, 1, 4).setValues([[g.name, g.phone, serial_(d.checkIn), serial_(d.checkOut)]]);
+    sh.getRange(me.row, 7, 1, 5).setValues([[c.room.type, c.room.no, c.guests, g.request, status]]);
+
+    all.filter(b => b.group === me.group && b.id !== id && b.status !== 'Cancelled').forEach(b => {
+      sh.getRange(b.row, 3).setNumberFormat('@');
+      sh.getRange(b.row, 2, 1, 2).setValues([[g.name, g.phone]]);
+      sh.getRange(b.row, 10).setValue(g.request);
+      sh.getRange(b.row, 11).setValue(follow(b.status));
+    });
+    setGroupDeposit_(sh, all, me.group, g.deposit, g.amount);
+    return { ok: true, message: 'Saved changes to ' + id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Sets the deposit status on every room of a group; amount (if not undefined) is kept on one row only. */
+function setGroupDeposit_(sh, all, group, status, amount) {
+  const rows = all.filter(b => b.group === group);
+  rows.forEach(b => sh.getRange(b.row, cols_.dep).setValue(status));
+  if (amount === undefined) return;
+  const active = rows.filter(b => b.status !== 'Cancelled');
+  const holder = active.find(b => b.amount !== '') || active[0] || rows[0];
+  rows.forEach(b => sh.getRange(b.row, cols_.amt).setValue(b === holder ? amount : ''));
+}
+
+/**
+ * Check in / check out one room (action = 'checkin' or 'checkout').
+ * Staff and (when VIEWER_CAN_UPDATE_STATUS) view-only passcode holders may use it.
+ *   check in : Pending or Confirmed -> Checked-in   (view-only users: not before the check-in date)
+ *   check out: Checked-in -> Checked-out            (leaving early frees the room from today)
+ */
+function setRoomStatus(token, id, action) {
+  const role = role_(token);
+  if (!role) return EXPIRED;
+  if (role === 'viewer' && !VIEWER_CAN_UPDATE_STATUS) return { ok: false, message: 'This passcode can only look at the calendar.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const me = readBookings_().find(b => b.id === id);
+    if (!me) return { ok: false, message: 'Booking not found.' };
+    const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    let next;
+    if (action === 'checkin') {
+      if (me.status === 'Checked-in') return { ok: false, message: 'Room ' + me.room + ' is already checked in.' };
+      if (me.status !== 'Pending' && me.status !== 'Confirmed') return { ok: false, message: 'This booking is ' + me.status + ' - it cannot be checked in.' };
+      if (role === 'viewer' && me.ci > today) return { ok: false, message: 'Too early - check-in is on ' + me.ci.slice(8) + '/' + me.ci.slice(5, 7) + '/' + me.ci.slice(0, 4) + '.' };
+      next = 'Checked-in';
+    } else if (action === 'checkout') {
+      if (me.status !== 'Checked-in') return { ok: false, message: 'Only a checked-in room can be checked out.' };
+      next = 'Checked-out';
+    } else {
+      return { ok: false, message: 'Unknown action.' };
+    }
+    const sh = bookingsSheet_();
+    sh.getRange(me.row, 11).setValue(next);
+    let freed = false;
+    if (next === 'Checked-out' && CHECKOUT_FREES_ROOM_EARLY && today > me.ci && today < me.co) {
+      setFormats_(sh, me.row);
+      sh.getRange(me.row, 5).setValue(serial_(today));   // planned check-out becomes today, so the room shows vacant
+      freed = true;
+    }
+    return { ok: true, status: next, freed: freed, message: 'Room ' + me.room + ' - ' + next };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Cancels one room, or (whole = true) every room of the same booking.
+ * The cancelled lines are copied to the "Cancelled" tab and emptied on the Bookings tab.
+ */
+function cancelBooking(token, id, whole) {
+  const auth = verify_(token);
+  if (!auth) return EXPIRED;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const all = readBookings_();
+    const me = all.find(b => b.id === id);
+    if (!me) return { ok: false, message: 'Booking not found.' };
+    const sh = bookingsSheet_();
+    const targets = whole ? all.filter(b => b.group === me.group) : [me];
+    const count = targets.filter(b => b.status !== 'Cancelled').length || 1;
+    archiveRows_(sh, all, targets, auth.name);
+    return { ok: true, message: count > 1 ? count + ' rooms cancelled.' : id + ' cancelled.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** The "Cancelled" tab (created the first time it is needed). */
+function cancelledSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SHEET_CANCELLED);
+  if (sh) return sh;
+  sh = ss.insertSheet(SHEET_CANCELLED);
+  sh.getRange(1, 1, 1, CANCEL_HEADERS.length).setValues([CANCEL_HEADERS])
+    .setFontWeight('bold').setBackground('#3A3A3A').setFontColor('#FFFFFF');
+  sh.setFrozenRows(1);
+  sh.setColumnWidths(1, CANCEL_HEADERS.length, 110);
+  sh.setColumnWidth(2, 160); sh.setColumnWidth(10, 200);
+  return sh;
+}
+
+/**
+ * Copies the given booking rows to the Cancelled tab, then empties them on the Bookings tab.
+ * The Nights and Check formulas stay in place. The deposit amount of a group is moved to a
+ * room that is still booked. all = every booking row (from readBookings_).
+ */
+function archiveRows_(sh, all, targets, who) {
+  if (!targets.length) return;
+  const c = cols_;
+  const arch = cancelledSheet_();
+  const now = new Date();
+  const out = targets.map(b => {
+    const r = sh.getRange(b.row, 1, 1, c.last).getValues()[0];
+    return [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], 'Cancelled', r[11], now, who || '',
+            r[c.group - 1] || r[0], r[c.dep - 1], r[c.amt - 1]];
+  });
+  const start = arch.getLastRow() + 1, n = out.length;
+  arch.getRange(start, 3, n, 1).setNumberFormat('@');
+  arch.getRange(start, 8, n, 1).setNumberFormat('@');
+  arch.getRange(start, 4, n, 2).setNumberFormat('dd/mm/yyyy');
+  arch.getRange(start, 12, n, 2).setNumberFormat('dd/mm/yyyy hh:mm');
+  arch.getRange(start, 17, n, 1).setNumberFormat('#,##0');
+  arch.getRange(start, 1, n, out[0].length).setValues(out);   // saved first - nothing is emptied if this fails
+
+  const gone = {};
+  targets.forEach(t => { gone[t.id] = true; });
+  targets.forEach(t => {
+    if (t.amount === '') return;
+    const heir = all.find(x => x.group === t.group && !gone[x.id] && x.status !== 'Cancelled');
+    if (heir && heir.amount === '') sh.getRange(heir.row, c.amt).setValue(t.amount);
+  });
+  targets.forEach(t => {
+    sh.getRange(t.row, 1, 1, 5).clearContent();    // A..E   (F = Nights formula stays)
+    sh.getRange(t.row, 7, 1, 6).clearContent();    // G..L   (M = Check formula stays)
+    sh.getRange(t.row, c.group).clearContent();
+    sh.getRange(t.row, c.dep).clearContent();
+    sh.getRange(t.row, c.amt).clearContent();
+  });
+}
+
+/** Menu: moves lines that were marked "Cancelled" by hand in the sheet to the Cancelled tab. */
+function archiveCancelledNow() {
+  const ui = SpreadsheetApp.getUi();
+  const sh = bookingsSheet_();
+  const all = readBookings_();
+  const targets = all.filter(b => b.status === 'Cancelled');
+  if (!targets.length) { ui.alert('There are no cancelled lines on the Bookings tab.'); return; }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try { archiveRows_(sh, all, targets, 'sheet menu'); } finally { lock.releaseLock(); }
+  ui.alert(targets.length + ' cancelled line(s) moved to the "' + SHEET_CANCELLED + '" tab.');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Repair tool (menu: Hotel > Repair drop-downs and formats)          */
+/* ------------------------------------------------------------------ */
+
+function setupSheet() {
+  const ss = SpreadsheetApp.getActive();
+  const cal = ss.getSheetByName('Calendar');
+  const bk = bookingsSheet_();
+  const list = items => SpreadsheetApp.newDataValidation().requireValueInList(items, true).setAllowInvalid(false).build();
+  const data = roomData_();
+
+  cal.getRange('B2').setDataValidation(list(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']));
+  cal.getRange('C2').setDataValidation(list(['2026','2027','2028','2029','2030']));
+
+  bk.getRange('G2:G' + MAX_ROWS).setDataValidation(list(data.types));
+  bk.getRange('H2:H' + MAX_ROWS).setDataValidation(list(data.rooms.map(r => r.no)));
+  bk.getRange('K2:K' + MAX_ROWS).setDataValidation(list(['Pending','Confirmed','Checked-in','Checked-out','Cancelled']));
+  bk.getRange(2, cols_.dep, MAX_ROWS - 1, 1).setDataValidation(list(['Paid', 'Not paid']));
+
+  bk.getRange('C2:C' + MAX_ROWS).setNumberFormat('@');
+  bk.getRange('H2:H' + MAX_ROWS).setNumberFormat('@');
+  bk.getRange('D2:E' + MAX_ROWS).setNumberFormat('dd/mm/yyyy');
+  bk.getRange('L2:L' + MAX_ROWS).setNumberFormat('dd/mm/yyyy hh:mm');
+  bk.getRange(2, cols_.amt, MAX_ROWS - 1, 1).setNumberFormat('#,##0');
+
+  SpreadsheetApp.getUi().alert('Done. Use the yellow Month and Year boxes on the Calendar tab.');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+function p2_(n) { return String(n).padStart(2, '0'); }
+function valid_(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
+
+/** yyyy-mm-dd text -> spreadsheet date number (no time-zone surprises). */
+function serial_(s) {
+  const p = s.split('-').map(Number);
+  return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(1899, 11, 30)) / 86400000);
+}
+
+/** Reads a date shown in the sheet: yyyy-mm-dd or DD/MM/YYYY (day first). Returns yyyy-mm-dd or ''. */
+function normDate_(s) {
+  s = String(s || '').trim();
+  if (valid_(s)) return s;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) {
+    const day = +m[1], mon = +m[2], yr = +m[3];
+    const chk = new Date(Date.UTC(yr, mon - 1, day));
+    const real = mon >= 1 && mon <= 12 && chk.getUTCMonth() === mon - 1 && chk.getUTCDate() === day;
+    return real ? yr + '-' + p2_(mon) + '-' + p2_(day) : '';
+  }
+  const d = new Date(s);
+  return isNaN(d) ? '' : Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+/** Removes leading = + - @ so typed text can never run as a formula. */
+function clean_(s) { return String(s || '').replace(/^[=+\-@\s]+/, '').trim(); }
+
+/** Phone numbers keep their + sign (that column is stored as plain text). */
+function cleanPhone_(s) { return String(s || '').replace(/[^0-9+\-() ]/g, '').trim().slice(0, 25); }
+
+/** Amount typed on the form: '' (blank), a whole number, or null if invalid. */
+function parseAmountInput_(v) {
+  const s = String(v == null ? '' : v).replace(/[,\s]/g, '');
+  if (s === '') return '';
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  const n = Math.round(Number(s));
+  return n > 100000000000 ? null : n;   // up to 100 billion MMK
+}
+
+/** Amount read back from the sheet's displayed text, e.g. "5,000" -> 5000, blank -> ''. */
+function parseAmount_(s) {
+  const t = String(s == null ? '' : s).replace(/[,\s]/g, '');
+  if (t === '' || isNaN(Number(t))) return '';
+  return Number(t);
+}
+
+function getUsers_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('USERS') || '{}'); }
+  catch (e) { return {}; }
+}
+function saveUsers_(u) { PropertiesService.getScriptProperties().setProperty('USERS', JSON.stringify(u)); }
+
+function getViewer_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('VIEWER') || 'null'); }
+  catch (e) { return null; }
+}
+function saveViewer_(v) { PropertiesService.getScriptProperties().setProperty('VIEWER', JSON.stringify(v)); }
+
+function newSecret_() { return Utilities.getUuid() + Utilities.getUuid(); }
+function getSecret_() {
+  const props = PropertiesService.getScriptProperties();
+  let s = props.getProperty('SECRET');
+  if (!s) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      s = props.getProperty('SECRET');
+      if (!s) { s = newSecret_(); props.setProperty('SECRET', s); }
+    } finally { lock.releaseLock(); }
+  }
+  return s;
+}
+
+/** Salted, repeated SHA-256 - the password itself is never stored. */
+function hash_(salt, pw) {
+  let bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw);
+  for (let i = 0; i < 1000; i++) bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes);
+  return toHex_(bytes);
+}
+
+function toHex_(bytes) { return bytes.map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join(''); }
+
+function safeEq_(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+function doPost(e) {
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var action = body.action || '';
+    var token = body.token || null;
+    var p = body.payload || {};
+    var out;
+
+    if (action === 'ping') {
+      out = { ok: true, pong: true, app: 'Harmony Haven API', timestamp: new Date().toISOString() };
+    } else if (action === 'login') {
+      out = login(p.username || '', p.password || '');
+    } else if (action === 'viewerLogin') {
+      out = viewerLogin(p.code || '');
+    } else if (action === 'checkSession') {
+      out = checkSession(token);
+    } else if (action === 'getFormData') {
+      out = getFormData(token);
+    } else if (action === 'getBookings') {
+      out = getBookings(Number(p.year), Number(p.month), token);
+    } else if (action === 'getAvailableRooms') {
+      out = getAvailableRooms(token, p.checkIn, p.checkOut, p.type, p.excludeId || '');
+    } else if (action === 'addBooking') {
+      out = addBooking(token, p.data);
+    } else if (action === 'updateBooking') {
+      out = updateBooking(token, p.id, p.data);
+    } else if (action === 'setRoomStatus') {
+      out = setRoomStatus(token, p.id, p.actionType);
+    } else if (action === 'cancelBooking') {
+      out = cancelBooking(token, p.id, Boolean(p.whole));
+    } else {
+      out = { ok: false, message: 'Unknown action: ' + action };
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify(out))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, message: err && err.message ? err.message : String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}

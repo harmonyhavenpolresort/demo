@@ -477,7 +477,7 @@ export default function App() {
                 <HelpCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
               </button>
             )}
-            <PWAInstallButton />
+            {session && activeView !== 'login' && <PWAInstallButton />}
             {session && (
               <div className="text-right text-xs leading-snug text-[#E8E6E1]">
                 <div className="hidden sm:block font-medium">
