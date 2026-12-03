@@ -1,5 +1,6 @@
 import type {Booking, BookingFormPayload, Room, SyncQueueItem} from '../types/booking';
 import {getStoredLanguage, TRANSLATIONS} from './i18n';
+import {waitForAndroidBackgroundSync} from './androidSyncBridge';
 import {
   computeLocalAvailability,
   DEFAULT_APPS_SCRIPT_URL,
@@ -12,6 +13,7 @@ import {
   queueOfflineCancelBooking,
   queueOfflineRoomStatus,
   queueOfflineUpdateBooking,
+  reconcileAndroidBackgroundSync,
   removeSyncItem,
   replaceMonthBookingsFromServer,
   saveWorkspaceMeta,
@@ -580,20 +582,33 @@ export interface SyncRunSummary {
 }
 
 export async function syncPendingQueue(token: string | null): Promise<SyncRunSummary> {
+  await waitForAndroidBackgroundSync();
+  const bgSummary = await reconcileAndroidBackgroundSync();
+
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     const q = await getSyncQueue();
-    return {syncedCount: 0, failedCount: 0, remainingCount: q.length, rejectedItems: []};
+    return {
+      syncedCount: bgSummary.syncedCount,
+      failedCount: bgSummary.rejectedItems.length,
+      remainingCount: q.length,
+      rejectedItems: bgSummary.rejectedItems,
+    };
   }
 
   const queue = await getSyncQueue();
   if (queue.length === 0) {
-    return {syncedCount: 0, failedCount: 0, remainingCount: 0, rejectedItems: []};
+    return {
+      syncedCount: bgSummary.syncedCount,
+      failedCount: bgSummary.rejectedItems.length,
+      remainingCount: 0,
+      rejectedItems: bgSummary.rejectedItems,
+    };
   }
 
-  let syncedCount = 0;
-  let failedCount = 0;
+  let syncedCount = bgSummary.syncedCount;
+  let failedCount = bgSummary.rejectedItems.length;
   let lastError: string | undefined;
-  const rejectedItems: RejectedSyncItem[] = [];
+  const rejectedItems: RejectedSyncItem[] = [...bgSummary.rejectedItems];
 
   for (const item of queue) {
     try {

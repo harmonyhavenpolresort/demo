@@ -1,11 +1,13 @@
 package com.harmonyhaven.booking
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -19,10 +21,99 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.webkit.WebViewAssetLoader
+import com.harmonyhaven.booking.sync.AppForegroundState
+import com.harmonyhaven.booking.sync.BookingSyncWorker
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+
+    private class AndroidSyncBridge(private val context: Context) {
+        private val appContext = context.applicationContext
+
+        @JavascriptInterface
+        fun saveSyncState(rawJson: String) {
+            val prefs = appContext.getSharedPreferences(BookingSyncWorker.PREFS_NAME, Context.MODE_PRIVATE)
+            var shouldSchedule = false
+            try {
+                val obj = JSONObject(rawJson)
+                val scriptUrl = obj.optString("scriptUrl", BuildConfig.APPS_SCRIPT_URL)
+                val token = if (obj.isNull("token")) "" else obj.optString("token", "")
+                val username = obj.optString("username", "")
+                val password = obj.optString("password", "")
+                val incomingQueue = obj.optJSONArray("queue") ?: JSONArray()
+
+                synchronized(BookingSyncWorker.prefLock) {
+                    val editor = prefs.edit()
+                        .putString(BookingSyncWorker.KEY_SCRIPT_URL, scriptUrl)
+                        .putString(BookingSyncWorker.KEY_TOKEN, token)
+                        .putString(BookingSyncWorker.KEY_USERNAME, username)
+                        .putString(BookingSyncWorker.KEY_PASSWORD, password)
+
+                    if (!BookingSyncWorker.isRunning) {
+                        val completedIds = BookingSyncWorker.readStringArray(
+                            prefs.getString(BookingSyncWorker.KEY_COMPLETED_QUEUE_IDS, "[]")
+                        ).toSet()
+                        val filteredQueue = JSONArray()
+                        for (i in 0 until incomingQueue.length()) {
+                            val item = incomingQueue.optJSONObject(i) ?: continue
+                            val qId = item.optString("queueId", "")
+                            if (qId.isNotBlank() && !completedIds.contains(qId)) {
+                                filteredQueue.put(item)
+                            }
+                        }
+                        editor.putString(BookingSyncWorker.KEY_QUEUE_JSON, filteredQueue.toString())
+                        shouldSchedule = filteredQueue.length() > 0
+                    } else {
+                        shouldSchedule = true
+                    }
+                    editor.commit()
+                }
+
+                if (shouldSchedule) {
+                    BookingSyncWorker.schedule(appContext)
+                } else {
+                    BookingSyncWorker.cancel(appContext)
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun isBackgroundSyncRunning(): Boolean {
+            return BookingSyncWorker.isRunning
+        }
+
+        @JavascriptInterface
+        fun consumeBackgroundSyncResults(): String {
+            val prefs = appContext.getSharedPreferences(BookingSyncWorker.PREFS_NAME, Context.MODE_PRIVATE)
+            return synchronized(BookingSyncWorker.prefLock) {
+                val completedQueue = prefs.getString(BookingSyncWorker.KEY_COMPLETED_QUEUE_IDS, "[]") ?: "[]"
+                val completedTemp = prefs.getString(BookingSyncWorker.KEY_COMPLETED_TEMP_IDS, "[]") ?: "[]"
+                val rejected = prefs.getString(BookingSyncWorker.KEY_REJECTED_ITEMS, "[]") ?: "[]"
+                val syncedCount = prefs.getInt(BookingSyncWorker.KEY_SYNCED_COUNT, 0)
+                val refreshedToken = prefs.getString(BookingSyncWorker.KEY_REFRESHED_TOKEN, "") ?: ""
+
+                prefs.edit()
+                    .putString(BookingSyncWorker.KEY_COMPLETED_QUEUE_IDS, "[]")
+                    .putString(BookingSyncWorker.KEY_COMPLETED_TEMP_IDS, "[]")
+                    .putString(BookingSyncWorker.KEY_REJECTED_ITEMS, "[]")
+                    .putInt(BookingSyncWorker.KEY_SYNCED_COUNT, 0)
+                    .remove(BookingSyncWorker.KEY_REFRESHED_TOKEN)
+                    .commit()
+
+                JSONObject()
+                    .put("completedQueueIds", JSONArray(completedQueue))
+                    .put("completedTempIds", JSONArray(completedTemp))
+                    .put("rejectedItems", JSONArray(rejected))
+                    .put("syncedCount", syncedCount)
+                    .put("refreshedToken", refreshedToken)
+                    .toString()
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Suppress("DEPRECATION")
@@ -84,6 +175,8 @@ class MainActivity : AppCompatActivity() {
             loadWithOverviewMode = true
         }
 
+        webView.addJavascriptInterface(AndroidSyncBridge(this), "HarmonyAndroidBridge")
+
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView,
@@ -130,6 +223,22 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.loadUrl("https://appassets.androidplatform.net/www/index.html")
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppForegroundState.isForeground = true
+    }
+
+    override fun onPause() {
+        AppForegroundState.isForeground = false
+        super.onPause()
+    }
+
+    override fun onStop() {
+        AppForegroundState.isForeground = false
+        BookingSyncWorker.scheduleIfPending(this)
+        super.onStop()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

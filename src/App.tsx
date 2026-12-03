@@ -23,8 +23,10 @@ import {
   loadSavedLogin,
   loadSession,
   loadWorkspaceMeta,
+  reconcileAndroidBackgroundSync,
   saveSession,
   saveWorkspaceMeta,
+  syncAndroidBridgeSnapshot,
 } from './lib/offlineDb';
 import {useLanguage} from './lib/i18n';
 import type {Booking, Room, SessionInfo} from './types/booking';
@@ -167,6 +169,7 @@ export default function App() {
       }
       setRooms(formRes.rooms);
       setTypes(formRes.types);
+      await syncAndroidBridgeSnapshot();
       await loadMonthData(year, month, currentSession);
       const q = await getSyncQueue();
       setPendingCount(q.length);
@@ -232,6 +235,16 @@ export default function App() {
     if (meta.demoMode) return;
 
     let activeSession = session;
+    const bgPre = await reconcileAndroidBackgroundSync();
+    if (bgPre.rejectedItems.length > 0) {
+      setSyncWarnings((prev) => [...prev, ...bgPre.rejectedItems]);
+    }
+    const freshSessionAfterBg = await loadSession();
+    if (freshSessionAfterBg && freshSessionAfterBg.token !== activeSession.token) {
+      activeSession = freshSessionAfterBg;
+      setSession(freshSessionAfterBg);
+    }
+
     const pending = await getSyncQueue();
     if (pending.length > 0) {
       let summary = await syncPendingQueue(activeSession.token);
@@ -243,17 +256,26 @@ export default function App() {
         }
       }
       await reloadLocalCache();
+      const totalSynced = bgPre.syncedCount + summary.syncedCount;
       if (summary.rejectedItems.length > 0) {
         setSyncWarnings((prev) => [...prev, ...summary.rejectedItems]);
       }
-      if (summary.syncedCount > 0 || summary.rejectedItems.length > 0) {
+      if (totalSynced > 0 || summary.rejectedItems.length > 0 || bgPre.rejectedItems.length > 0) {
         await loadMonthData(year, month, activeSession);
-        if (summary.syncedCount > 0) {
-          setAutoNotice(t.uploadedNotice(summary.syncedCount));
+        if (totalSynced > 0) {
+          setAutoNotice(t.uploadedNotice(totalSynced));
           setTimeout(() => setAutoNotice(null), 3500);
         }
         return;
       }
+    } else if (bgPre.syncedCount > 0 || bgPre.rejectedItems.length > 0) {
+      await reloadLocalCache();
+      await loadMonthData(year, month, activeSession);
+      if (bgPre.syncedCount > 0) {
+        setAutoNotice(t.uploadedNotice(bgPre.syncedCount));
+        setTimeout(() => setAutoNotice(null), 3500);
+      }
+      return;
     }
 
     // Also auto-refresh latest calendar bookings silently from Apps Script

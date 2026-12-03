@@ -6,6 +6,11 @@ import type {
   SessionInfo,
   SyncQueueItem,
 } from '../types/booking';
+import {
+  consumeAndroidBgResultsRaw,
+  hasAndroidSyncBridge,
+  pushSnapshotToAndroidBridge,
+} from './androidSyncBridge';
 
 const DB_NAME = 'haven_booking_offline_db';
 const DB_VERSION = 1;
@@ -69,7 +74,8 @@ export async function loadSession(): Promise<SessionInfo | null> {
 }
 
 export async function saveSession(session: SessionInfo | null): Promise<void> {
-  return setMetaValue('session', session);
+  await setMetaValue('session', session);
+  await syncAndroidBridgeSnapshot();
 }
 
 export interface SavedLoginCredentials {
@@ -84,13 +90,15 @@ export async function loadSavedLogin(): Promise<SavedLoginCredentials | null> {
 
 export async function saveLoginCredentials(creds: {username: string; password: string} | null): Promise<void> {
   if (!creds) {
-    return setMetaValue('saved_login', null);
+    await setMetaValue('saved_login', null);
+  } else {
+    await setMetaValue<SavedLoginCredentials>('saved_login', {
+      username: creds.username,
+      password: creds.password,
+      savedAt: Date.now(),
+    });
   }
-  return setMetaValue<SavedLoginCredentials>('saved_login', {
-    username: creds.username,
-    password: creds.password,
-    savedAt: Date.now(),
-  });
+  await syncAndroidBridgeSnapshot();
 }
 
 export async function loadWorkspaceMeta(): Promise<CachedWorkspaceMeta> {
@@ -112,6 +120,9 @@ export async function saveWorkspaceMeta(meta: Partial<CachedWorkspaceMeta>): Pro
   const current = await loadWorkspaceMeta();
   const next: CachedWorkspaceMeta = {...current, ...meta};
   await setMetaValue('workspace', next);
+  if (meta.scriptUrl !== undefined) {
+    await syncAndroidBridgeSnapshot();
+  }
   return next;
 }
 
@@ -204,29 +215,35 @@ export async function getSyncQueue(): Promise<SyncQueueItem[]> {
   });
 }
 
-export async function enqueueSyncItem(item: SyncQueueItem): Promise<void> {
+export async function enqueueSyncItem(item: SyncQueueItem, skipBridgePush = false): Promise<void> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_QUEUE, 'readwrite');
     tx.objectStore(STORE_QUEUE).put(item);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  if (!skipBridgePush) {
+    await syncAndroidBridgeSnapshot();
+  }
 }
 
-export async function removeSyncItem(queueId: string): Promise<void> {
+export async function removeSyncItem(queueId: string, skipBridgePush = false): Promise<void> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_QUEUE, 'readwrite');
     tx.objectStore(STORE_QUEUE).delete(queueId);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  if (!skipBridgePush) {
+    await syncAndroidBridgeSnapshot();
+  }
 }
 
 export async function clearOfflineDatabase(): Promise<void> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const tx = db.transaction([STORE_BOOKINGS, STORE_QUEUE, STORE_META], 'readwrite');
     tx.objectStore(STORE_BOOKINGS).clear();
     tx.objectStore(STORE_QUEUE).clear();
@@ -234,6 +251,71 @@ export async function clearOfflineDatabase(): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  await syncAndroidBridgeSnapshot();
+}
+
+export async function syncAndroidBridgeSnapshot(): Promise<void> {
+  if (!hasAndroidSyncBridge()) return;
+  const [meta, session, savedLogin, queue] = await Promise.all([
+    loadWorkspaceMeta(),
+    loadSession(),
+    loadSavedLogin(),
+    getSyncQueue(),
+  ]);
+  pushSnapshotToAndroidBridge({
+    scriptUrl: meta.scriptUrl || DEFAULT_APPS_SCRIPT_URL,
+    token: session?.token ?? null,
+    username: savedLogin?.username ?? '',
+    password: savedLogin?.password ?? '',
+    queue: meta.demoMode ? [] : queue,
+  });
+}
+
+export async function reconcileAndroidBackgroundSync(): Promise<{
+  syncedCount: number;
+  rejectedItems: Array<{summary: string; reason: string}>;
+}> {
+  if (!hasAndroidSyncBridge()) {
+    return {syncedCount: 0, rejectedItems: []};
+  }
+  const results = consumeAndroidBgResultsRaw();
+  if (
+    results.completedQueueIds.length === 0 &&
+    results.completedTempIds.length === 0 &&
+    !results.refreshedToken
+  ) {
+    return {syncedCount: results.syncedCount, rejectedItems: results.rejectedItems};
+  }
+
+  for (const queueId of results.completedQueueIds) {
+    await removeSyncItem(queueId, true);
+  }
+
+  if (results.completedTempIds.length > 0) {
+    const all = await getAllBookings();
+    const staleIds = all
+      .filter((b) =>
+        results.completedTempIds.some((tempId) => b.id === tempId || b.id.startsWith(`${tempId}-`)),
+      )
+      .map((b) => b.id);
+    if (staleIds.length > 0) {
+      await deleteBookingsByIds(staleIds);
+    }
+  }
+
+  if (results.refreshedToken) {
+    const currentSession = await loadSession();
+    if (currentSession && currentSession.role === 'staff') {
+      await setMetaValue('session', {
+        ...currentSession,
+        token: results.refreshedToken,
+        cachedAt: Date.now(),
+      });
+    }
+  }
+
+  await syncAndroidBridgeSnapshot();
+  return {syncedCount: results.syncedCount, rejectedItems: results.rejectedItems};
 }
 
 export async function computeLocalAvailability(
@@ -307,14 +389,205 @@ export async function queueOfflineAddBooking(payload: BookingFormPayload): Promi
   return {createdBookings, queueItem};
 }
 
+function buildAddBookingSummary(payload: BookingFormPayload): string {
+  const roomNumbers = payload.rooms.map((r) => r.room);
+  return `New booking: ${payload.name} (${roomNumbers.join(', ')}) · ${payload.checkIn} → ${payload.checkOut}`;
+}
+
+function getSlotIndexForTempBooking(
+  tempId: string,
+  bookingId: string,
+  roomsList: Array<{room: string; guests: number}>,
+  roomNo?: string,
+): number {
+  if (bookingId.startsWith(`${tempId}-`)) {
+    const parsed = Number(bookingId.slice(tempId.length + 1));
+    if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= roomsList.length) {
+      return parsed - 1;
+    }
+  }
+  if (roomNo) {
+    const byRoom = roomsList.findIndex((r) => r.room === roomNo);
+    if (byRoom >= 0) return byRoom;
+  }
+  return 0;
+}
+
+async function findPendingAddItemForTempBooking(bookingId: string): Promise<SyncQueueItem | null> {
+  if (!bookingId.startsWith('LOCAL-')) return null;
+  const queue = await getSyncQueue();
+  return (
+    queue.find(
+      (q) =>
+        q.action === 'addBooking' &&
+        typeof q.tempId === 'string' &&
+        (q.tempId === bookingId || bookingId.startsWith(`${q.tempId}-`)),
+    ) ?? null
+  );
+}
+
 export async function queueOfflineUpdateBooking(
   id: string,
   payload: BookingFormPayload,
 ): Promise<{updatedBooking: Booking | null; queueItem: SyncQueueItem}> {
   const [all, meta] = await Promise.all([getAllBookings(), loadWorkspaceMeta()]);
   const existing = all.find((b) => b.id === id);
-  let updatedBooking: Booking | null = null;
 
+  const pendingAdd = await findPendingAddItemForTempBooking(id);
+  if (pendingAdd && pendingAdd.tempId) {
+    const tempId = pendingAdd.tempId;
+    const addData = pendingAdd.payload.data as BookingFormPayload;
+    const oldRooms = Array.isArray(addData.rooms) ? addData.rooms : [];
+    const targetRoomBlock = payload.rooms[0] ?? {
+      room: existing?.room ?? '',
+      guests: existing?.guests ?? 2,
+    };
+
+    if (oldRooms.length <= 1) {
+      const mergedData: BookingFormPayload = {
+        ...addData,
+        ...payload,
+        rooms: [targetRoomBlock],
+      };
+      const updatedQueueItem: SyncQueueItem = {
+        ...pendingAdd,
+        payload: {data: mergedData},
+        summary: buildAddBookingSummary(mergedData),
+      };
+      await enqueueSyncItem(updatedQueueItem);
+
+      const matchedRoom = meta.rooms.find((r) => r.no === targetRoomBlock.room);
+      const updatedBooking: Booking = {
+        ...(existing ?? {
+          id,
+          localOnly: true,
+        }),
+        id,
+        name: mergedData.name,
+        phone: mergedData.phone,
+        ci: mergedData.checkIn,
+        co: mergedData.checkOut,
+        room: targetRoomBlock.room,
+        type: matchedRoom?.type ?? existing?.type ?? meta.types[0] ?? 'Standard',
+        rooms: [targetRoomBlock.room],
+        guests: targetRoomBlock.guests,
+        deposit: mergedData.deposit,
+        depositAmount: mergedData.depositAmount,
+        status: mergedData.status,
+        request: mergedData.request,
+        pendingSync: true,
+        localOnly: true,
+        updatedAt: Date.now(),
+      };
+      await upsertBookings([updatedBooking]);
+      return {updatedBooking, queueItem: updatedQueueItem};
+    }
+
+    const slotIdx = getSlotIndexForTempBooking(tempId, id, oldRooms, existing?.room);
+    const sameDatesAndStatus =
+      payload.checkIn === addData.checkIn &&
+      payload.checkOut === addData.checkOut &&
+      payload.status === addData.status;
+
+    if (sameDatesAndStatus) {
+      const nextRooms = oldRooms.map((r, idx) => (idx === slotIdx ? targetRoomBlock : r));
+      const mergedData: BookingFormPayload = {
+        ...addData,
+        name: payload.name,
+        phone: payload.phone,
+        request: payload.request,
+        deposit: payload.deposit,
+        depositAmount: payload.depositAmount,
+        rooms: nextRooms,
+      };
+      const updatedQueueItem: SyncQueueItem = {
+        ...pendingAdd,
+        payload: {data: mergedData},
+        summary: buildAddBookingSummary(mergedData),
+      };
+      await enqueueSyncItem(updatedQueueItem);
+
+      const roomNumbers = nextRooms.map((r) => r.room);
+      const siblings = all.filter((b) => b.id === tempId || b.id.startsWith(`${tempId}-`));
+      const updatedSiblings: Booking[] = siblings.map((sb) => {
+        const isTarget = sb.id === id;
+        const nextRoomNo = isTarget ? targetRoomBlock.room : sb.room;
+        const matchedRoom = meta.rooms.find((r) => r.no === nextRoomNo);
+        return {
+          ...sb,
+          name: mergedData.name,
+          phone: mergedData.phone,
+          request: mergedData.request,
+          deposit: mergedData.deposit,
+          depositAmount: mergedData.depositAmount,
+          rooms: roomNumbers,
+          ...(isTarget
+            ? {
+                room: targetRoomBlock.room,
+                type: matchedRoom?.type ?? sb.type,
+                guests: targetRoomBlock.guests,
+              }
+            : {}),
+          pendingSync: true,
+          updatedAt: Date.now(),
+        };
+      });
+      await upsertBookings(updatedSiblings);
+      return {
+        updatedBooking: updatedSiblings.find((b) => b.id === id) ?? null,
+        queueItem: updatedQueueItem,
+      };
+    }
+
+    // Dates or status changed for a single room in a multi-room offline booking: split it cleanly
+    const remainingRooms = oldRooms.filter((_, idx) => idx !== slotIdx);
+    if (remainingRooms.length > 0) {
+      const updatedGroupData: BookingFormPayload = {
+        ...addData,
+        name: payload.name,
+        phone: payload.phone,
+        request: payload.request,
+        deposit: payload.deposit,
+        depositAmount: payload.depositAmount,
+        rooms: remainingRooms,
+      };
+      await enqueueSyncItem({
+        ...pendingAdd,
+        payload: {data: updatedGroupData},
+        summary: buildAddBookingSummary(updatedGroupData),
+      });
+      const remainingRoomNos = remainingRooms.map((r) => r.room);
+      const otherSiblings = all
+        .filter((b) => (b.id === tempId || b.id.startsWith(`${tempId}-`)) && b.id !== id)
+        .map((sb) => ({
+          ...sb,
+          name: payload.name,
+          phone: payload.phone,
+          request: payload.request,
+          deposit: payload.deposit,
+          depositAmount: payload.depositAmount,
+          rooms: remainingRoomNos,
+          updatedAt: Date.now(),
+        }));
+      if (otherSiblings.length > 0) {
+        await upsertBookings(otherSiblings);
+      }
+    } else {
+      await removeSyncItem(pendingAdd.queueId);
+    }
+
+    await deleteBookingsByIds([id]);
+    const splitCreated = await queueOfflineAddBooking({
+      ...payload,
+      rooms: [targetRoomBlock],
+    });
+    return {
+      updatedBooking: splitCreated.createdBookings[0] ?? null,
+      queueItem: splitCreated.queueItem,
+    };
+  }
+
+  let updatedBooking: Booking | null = null;
   if (existing) {
     const targetRoom = payload.rooms[0]?.room ?? existing.room;
     const matchedRoom = meta.rooms.find((r) => r.no === targetRoom);
@@ -357,8 +630,73 @@ export async function queueOfflineRoomStatus(
 ): Promise<SyncQueueItem> {
   const all = await getAllBookings();
   const existing = all.find((b) => b.id === id);
+  const nextStatus = actionType === 'checkin' ? 'Checked-in' : 'Checked-out';
+
+  const pendingAdd = await findPendingAddItemForTempBooking(id);
+  if (pendingAdd && pendingAdd.tempId) {
+    const tempId = pendingAdd.tempId;
+    const addData = pendingAdd.payload.data as BookingFormPayload;
+    const oldRooms = Array.isArray(addData.rooms) ? addData.rooms : [];
+
+    if (oldRooms.length <= 1) {
+      const updatedQueueItem: SyncQueueItem = {
+        ...pendingAdd,
+        payload: {
+          data: {
+            ...addData,
+            status: nextStatus,
+          },
+        },
+      };
+      await enqueueSyncItem(updatedQueueItem);
+      if (existing) {
+        await upsertBookings([
+          {
+            ...existing,
+            status: nextStatus,
+            pendingSync: true,
+            updatedAt: Date.now(),
+          },
+        ]);
+      }
+      return updatedQueueItem;
+    }
+
+    // Multi-room LOCAL booking: split the checked-in/out room into its own addBooking
+    const slotIdx = getSlotIndexForTempBooking(tempId, id, oldRooms, existing?.room);
+    const targetRoomBlock = oldRooms[slotIdx] ?? {
+      room: existing?.room ?? '',
+      guests: existing?.guests ?? 2,
+    };
+    const remainingRooms = oldRooms.filter((_, idx) => idx !== slotIdx);
+    if (remainingRooms.length > 0) {
+      const updatedGroupData: BookingFormPayload = {...addData, rooms: remainingRooms};
+      await enqueueSyncItem({
+        ...pendingAdd,
+        payload: {data: updatedGroupData},
+        summary: buildAddBookingSummary(updatedGroupData),
+      });
+      const remainingNos = remainingRooms.map((r) => r.room);
+      const otherSiblings = all
+        .filter((b) => (b.id === tempId || b.id.startsWith(`${tempId}-`)) && b.id !== id)
+        .map((sb) => ({...sb, rooms: remainingNos, updatedAt: Date.now()}));
+      if (otherSiblings.length > 0) {
+        await upsertBookings(otherSiblings);
+      }
+    } else {
+      await removeSyncItem(pendingAdd.queueId);
+    }
+
+    await deleteBookingsByIds([id]);
+    const splitCreated = await queueOfflineAddBooking({
+      ...addData,
+      status: nextStatus,
+      rooms: [targetRoomBlock],
+    });
+    return splitCreated.queueItem;
+  }
+
   if (existing) {
-    const nextStatus = actionType === 'checkin' ? 'Checked-in' : 'Checked-out';
     await upsertBookings([
       {
         ...existing,
@@ -385,6 +723,50 @@ export async function queueOfflineRoomStatus(
 export async function queueOfflineCancelBooking(id: string, whole: boolean): Promise<SyncQueueItem> {
   const all = await getAllBookings();
   const existing = all.find((b) => b.id === id);
+
+  const pendingAdd = await findPendingAddItemForTempBooking(id);
+  if (pendingAdd && pendingAdd.tempId) {
+    const tempId = pendingAdd.tempId;
+    const addData = pendingAdd.payload.data as BookingFormPayload;
+    const oldRooms = Array.isArray(addData.rooms) ? addData.rooms : [];
+
+    if (whole || oldRooms.length <= 1) {
+      const matchingIds = all
+        .filter((b) => b.id === tempId || b.id.startsWith(`${tempId}-`))
+        .map((b) => b.id);
+      if (matchingIds.length > 0) {
+        await deleteBookingsByIds(matchingIds);
+      }
+      await removeSyncItem(pendingAdd.queueId);
+      return pendingAdd;
+    }
+
+    const slotIdx = getSlotIndexForTempBooking(tempId, id, oldRooms, existing?.room);
+    const remainingRooms = oldRooms.filter((_, idx) => idx !== slotIdx);
+    await deleteBookingsByIds([id]);
+
+    if (remainingRooms.length === 0) {
+      await removeSyncItem(pendingAdd.queueId);
+      return pendingAdd;
+    }
+
+    const updatedGroupData: BookingFormPayload = {...addData, rooms: remainingRooms};
+    const updatedQueueItem: SyncQueueItem = {
+      ...pendingAdd,
+      payload: {data: updatedGroupData},
+      summary: buildAddBookingSummary(updatedGroupData),
+    };
+    await enqueueSyncItem(updatedQueueItem);
+
+    const remainingNos = remainingRooms.map((r) => r.room);
+    const otherSiblings = all
+      .filter((b) => (b.id === tempId || b.id.startsWith(`${tempId}-`)) && b.id !== id)
+      .map((sb) => ({...sb, rooms: remainingNos, updatedAt: Date.now()}));
+    if (otherSiblings.length > 0) {
+      await upsertBookings(otherSiblings);
+    }
+    return updatedQueueItem;
+  }
 
   if (existing) {
     if (whole && existing.rooms.length > 1) {
