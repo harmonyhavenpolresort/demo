@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ChevronDown,
   CloudUpload,
+  Eye,
   HelpCircle,
   Lock,
   WifiOff,
@@ -14,10 +15,13 @@ import {useLanguage} from '../lib/i18n';
 
 interface QuickHelpModalProps {
   open: boolean;
+  isStaff: boolean;
+  showDeposit: boolean;
   onClose: () => void;
 }
 
-const ITEM_ICONS = [CalendarDays, Calendar, Lock, WifiOff, AlertTriangle];
+const STAFF_ICONS = [CalendarDays, Calendar, Lock, WifiOff, AlertTriangle];
+const VIEWER_ICONS = [CalendarDays, Eye, WifiOff];
 
 function renderTextWithCloudIcon(text: string): React.ReactNode {
   if (!text.includes('[cloud]')) return text;
@@ -39,7 +43,12 @@ function renderTextWithCloudIcon(text: string): React.ReactNode {
   );
 }
 
-export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) => {
+export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({
+  open,
+  isStaff,
+  showDeposit,
+  onClose,
+}) => {
   const {lang, setLang, t} = useLanguage();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
@@ -58,6 +67,17 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
   const toggleItem = (idx: number) => {
     setOpenIndex((prev) => (prev === idx ? null : idx));
   };
+
+  const items = isStaff
+    ? t.helpItems
+    : t.viewerHelpItems.map((item, idx) => ({
+        ...item,
+        swatches:
+          idx === 0 ? (showDeposit ? t.helpItems[0].swatches : t.viewerSwatchesBasic) : [],
+      }));
+
+  const icons = isStaff ? STAFF_ICONS : VIEWER_ICONS;
+  const subtitle = isStaff ? t.helpSubtitle : t.viewerHelpSubtitle;
 
   return (
     <div
@@ -78,7 +98,7 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
             </div>
             <div>
               <h3 className="font-display text-lg font-semibold text-[#3A3A3A]">{t.helpTitle}</h3>
-              <p className="text-xs text-[#6F6A60]">{t.helpSubtitle}</p>
+              <p className="text-xs text-[#6F6A60]">{subtitle}</p>
             </div>
           </div>
 
@@ -119,8 +139,8 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
         </div>
 
         <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3.5 sm:px-5">
-          {t.helpItems.map((item, idx) => {
-            const Icon = ITEM_ICONS[idx % ITEM_ICONS.length];
+          {items.map((item, idx) => {
+            const Icon = icons[idx % icons.length];
             const isOpen = openIndex === idx;
             const isAlert = item.tone === 'alert';
             const isImportant = item.tone === 'important';
@@ -147,11 +167,7 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                        isAlert
-                          ? 'bg-[#FCEBE9] text-[#B3261E]'
-                          : isImportant
-                            ? 'bg-[#F7F1E6] text-[#9C7A46]'
-                            : 'bg-[#F7F1E6] text-[#9C7A46]'
+                        isAlert ? 'bg-[#FCEBE9] text-[#B3261E]' : 'bg-[#F7F1E6] text-[#9C7A46]'
                       }`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -187,9 +203,7 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
                     <ul className="space-y-1.5">
                       {item.lines.map((line, lIdx) => {
                         const colonIdx = line.indexOf(':');
-                        const hasPrefix =
-                          (line.startsWith('iPhone / Web:') || line.startsWith('Android APK:')) &&
-                          colonIdx > 0;
+                        const hasPrefix = colonIdx > 0 && colonIdx < 28;
                         const label = hasPrefix ? line.slice(0, colonIdx) : '';
                         const rest = hasPrefix ? line.slice(colonIdx + 1) : line;
 

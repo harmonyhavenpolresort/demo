@@ -260,8 +260,8 @@ export const TRANSLATIONS = {
         swatches: [],
         lines: [
           "Don't worry. You can still book, change dates, check in/out, and cancel. When the internet comes back, everything uploads to Google Sheet automatically.",
-          'iPhone / Web: reopen the app once.',
-          'Android APK: it uploads even if the app is closed.',
+          'iPhone / Web: Upload will NOT run while the app is closed. You must open the app once internet is back so bookings upload to Google Sheet.',
+          'Android APK: Uploads automatically when internet returns, even if the app is closed.',
         ],
       },
       {
@@ -272,6 +272,36 @@ export const TRANSLATIONS = {
           'If you see "Another staff member already took this room" after saving, move the guest to another room.',
           "If the [cloud] icon is still showing, don't clear the app/browser data.",
           '(The 6-digit code Viewer account is view-only.)',
+        ],
+      },
+    ],
+    viewerHelpSubtitle: 'Simple guide for viewing rooms & schedule',
+    viewerSwatchesBasic: [
+      {colorClass: 'bg-[#6F6A60]', label: 'Dark gray – Booked'},
+      {colorClass: 'bg-[#2F6690]', label: 'Blue – Checked in'},
+      {colorClass: 'bg-[#A9A59B]', label: 'Light gray – Checked out'},
+      {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'Light green – Room available'},
+    ],
+    viewerHelpItems: [
+      {
+        title: '1. Calendar colors',
+        tone: 'default' as const,
+        lines: ['Tap any guest name to see dates, phone number, special request, and room status.'],
+      },
+      {
+        title: '2. What can I do here?',
+        tone: 'default' as const,
+        lines: [
+          'View only: You can check room schedules, swipe across dates, switch months, and tap Today.',
+          'Limited access: You cannot add, edit, or cancel bookings. Ask reception staff if anything needs to be changed.',
+        ],
+      },
+      {
+        title: '3. Internet & updates',
+        tone: 'important' as const,
+        lines: [
+          'Internet is needed to log in with the 6-digit code.',
+          'Open the app while online to refresh and see the newest room changes.',
         ],
       },
     ],
@@ -520,8 +550,8 @@ export const TRANSLATIONS = {
         swatches: [],
         lines: [
           'စိတ်မပူပါနဲ့။ ဘိုကင်၊ ရက်ပြောင်း၊ Check-in/out၊ ဖျက်သိမ်းမှု အားလုံး လုပ်လို့ရပါတယ်။ အင်တာနက်ပြန်ရရင် Google Sheet ထဲ အလိုအလျောက် တင်ပေးပါမယ်။',
-          'iPhone / Web: အက်ပ်ကို တစ်ခါ ပြန်ဖွင့်ပါ။',
-          'Android APK: ပိတ်ထားလည်း တင်ပေးပါတယ်။',
+          'iPhone / Web: အက်ပ်ကို ပိတ်ထားရင် Google Sheet ထဲ မတက်ပါဘူး။ အင်တာနက်ပြန်ရတဲ့အခါ အက်ပ်ကို တစ်ခါ ပြန်ဖွင့်ပေးမှ ဘိုကင်တွေ တက်ပါမယ်။',
+          'Android APK: အက်ပ်ကို ပိတ်ထားလည်း အင်တာနက်ပြန်ရတာနဲ့ အလိုအလျောက် တင်ပေးပါတယ်။',
         ],
       },
       {
@@ -532,6 +562,36 @@ export const TRANSLATIONS = {
           'Save လုပ်ပြီးနောက် "တခြားဝန်ထမ်းက ဒီအခန်းကို အရင်ယူထားပြီးပါပြီ" လို့ ပေါ်လာရင် တခြားအခန်းကို ပြောင်းပေးပါ။',
           '[cloud] ပုံ ရှိနေသေးရင် အက်ပ် / ဘရောက်ဇာ Data မဖျက်ပါနဲ့။',
           '(ကုဒ် ၆ လုံး Viewer အကောင့်က ကြည့်ရုံပဲ ရပါတယ်။)',
+        ],
+      },
+    ],
+    viewerHelpSubtitle: 'အခန်းစာရင်းနှင့် အချိန်ဇယား ကြည့်ရန် အကျဉ်း',
+    viewerSwatchesBasic: [
+      {colorClass: 'bg-[#6F6A60]', label: 'မီးခိုးရင့် – ဘိုကင်ရှိ'},
+      {colorClass: 'bg-[#2F6690]', label: 'အပြာ – Check-in ဝင်ပြီး'},
+      {colorClass: 'bg-[#A9A59B]', label: 'မီးခိုးနု – Check-out ထွက်ပြီး'},
+      {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'အစိမ်းနု – အခန်းလွတ်'},
+    ],
+    viewerHelpItems: [
+      {
+        title: '၁။ ပြက္ခဒိန်က အရောင်တွေ',
+        tone: 'default' as const,
+        lines: ['ဧည့်သည်နာမည်ကို နှိပ်ရင် ရက်စွဲ၊ ဖုန်းနံပါတ်၊ အထူးတောင်းဆိုချက်နဲ့ အခန်းအခြေအနေကို ကြည့်လို့ရပါတယ်။'],
+      },
+      {
+        title: '၂။ ဒီအကောင့်နဲ့ ဘာတွေလုပ်လို့ရလဲ',
+        tone: 'default' as const,
+        lines: [
+          'ကြည့်ရှုရန်သာ: အခန်းအချိန်ဇယားတွေ ကြည့်တာ၊ လပြောင်းတာနဲ့ "ယနေ့" ခလုတ်နှိပ်တာတွေ လုပ်လို့ရပါတယ်။',
+          'ကန့်သတ်ချက်: ဘိုကင်အသစ်ထည့်၊ ပြင်၊ ဖျက် လုပ်လို့မရပါဘူး။ ပြင်စရာရှိရင် ဧည့်ကြိုဝန်ထမ်းကို ပြောပေးပါ။',
+        ],
+      },
+      {
+        title: '၃။ အင်တာနက်နဲ့ အချက်အလက်အသစ်',
+        tone: 'important' as const,
+        lines: [
+          'ကုဒ် ၆ လုံးနဲ့ Login ဝင်ဖို့ အင်တာနက် လိုပါတယ်။',
+          'နောက်ဆုံး ဘိုကင်အသစ်တွေ မြင်ရဖို့ အင်တာနက်ရှိတုန်း အက်ပ်ကို ဖွင့်ကြည့်ပေးပါ။',
         ],
       },
     ],

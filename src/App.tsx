@@ -669,7 +669,12 @@ export default function App() {
       />
 
       {/* Compact Bilingual Quick Guide & FAQ */}
-      <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <QuickHelpModal
+        open={helpOpen}
+        isStaff={Boolean(isStaff)}
+        showDeposit={showDeposit}
+        onClose={() => setHelpOpen(false)}
+      />
     </div>
   );
 }
