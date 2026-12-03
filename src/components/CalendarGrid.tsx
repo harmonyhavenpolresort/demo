@@ -190,7 +190,18 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
               </tr>
             </thead>
             <tbody>
-              {rooms.map((room) => {
+              {rooms.map((room, roomIndex) => {
+                const nextRoom = rooms[roomIndex + 1];
+                const isTypeBoundary =
+                  Boolean(nextRoom) &&
+                  nextRoom.type.trim().toLowerCase() !== room.type.trim().toLowerCase();
+                const cellBottomBorderClass = isTypeBoundary
+                  ? 'border-b-[3px] border-b-[#6F6A60]'
+                  : 'border-b border-b-[#DAD8D3]';
+                const headerBottomBorderClass = isTypeBoundary
+                  ? 'border-b-[3px] border-b-[#6F6A60]'
+                  : 'border-b border-b-[#C9C6BF]';
+
                 const cells: React.ReactNode[] = [];
                 let day = 1;
                 while (day <= daysInMonth) {
@@ -229,7 +240,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         key={`${room.no}-${day}`}
                         colSpan={span}
                         onClick={() => onSelectBooking(b)}
-                        className={`h-[50px] cursor-pointer border-r border-b border-[#DAD8D3] px-2 text-center text-[13px] font-bold text-white shadow-[inset_2px_0_0_#fff] transition-opacity hover:opacity-90 ${bgClass}`}
+                        className={`h-[50px] cursor-pointer border-r border-r-[#DAD8D3] ${cellBottomBorderClass} px-2 text-center text-[13px] font-bold text-white shadow-[inset_2px_0_0_#fff] transition-opacity hover:opacity-90 ${bgClass}`}
                         title={`${b.name} (${b.status})`}
                       >
                         <div className="flex items-center justify-center gap-1 truncate">
@@ -263,7 +274,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         key={`${room.no}-${day}`}
                         onClick={isStaff ? () => onQuickBook(room.no, dateIso) : undefined}
                         aria-label={isStaff ? `Book room ${room.no} on ${dateIso}` : undefined}
-                        className={`h-[50px] border-r border-b border-[#DAD8D3] bg-[#E6EBE1] ${
+                        className={`h-[50px] border-r border-r-[#DAD8D3] ${cellBottomBorderClass} bg-[#E6EBE1] ${
                           isStaff ? 'cursor-pointer active:bg-[#CFDAC8] hover:bg-[#DCE4D5]' : ''
                         }`}
                       />,
@@ -274,7 +285,9 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
 
                 return (
                   <tr key={room.no}>
-                    <th className="sticky left-0 z-10 border-r-2 border-b border-[#C9C6BF] bg-white px-2 py-1 text-center align-middle text-[#3A3A3A]">
+                    <th
+                      className={`sticky left-0 z-10 border-r-2 border-r-[#C9C6BF] ${headerBottomBorderClass} bg-white px-2 py-1 text-center align-middle text-[#3A3A3A]`}
+                    >
                       <div className="font-mono-tabular text-[15px] font-bold leading-tight">{room.no}</div>
                       <div className="text-[11px] font-normal text-[#888888]">{room.type}</div>
                     </th>
