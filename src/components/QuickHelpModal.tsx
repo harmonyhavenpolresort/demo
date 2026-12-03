@@ -4,6 +4,7 @@ import {
   Calendar,
   CalendarDays,
   ChevronDown,
+  CloudUpload,
   HelpCircle,
   Lock,
   WifiOff,
@@ -17,6 +18,26 @@ interface QuickHelpModalProps {
 }
 
 const ITEM_ICONS = [CalendarDays, Calendar, Lock, WifiOff, AlertTriangle];
+
+function renderTextWithCloudIcon(text: string): React.ReactNode {
+  if (!text.includes('[cloud]')) return text;
+  const parts = text.split('[cloud]');
+  return (
+    <>
+      {parts.map((part, idx) => (
+        <React.Fragment key={idx}>
+          {part}
+          {idx < parts.length - 1 && (
+            <CloudUpload
+              className="mx-0.5 inline h-4 w-4 align-text-bottom text-[#B08D57]"
+              aria-label="Cloud upload icon"
+            />
+          )}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
 
 export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) => {
   const {lang, setLang, t} = useLanguage();
@@ -101,7 +122,8 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
           {t.helpItems.map((item, idx) => {
             const Icon = ITEM_ICONS[idx % ITEM_ICONS.length];
             const isOpen = openIndex === idx;
-            const isAlert = idx === 4;
+            const isAlert = item.tone === 'alert';
+            const isImportant = item.tone === 'important';
 
             return (
               <div
@@ -110,7 +132,9 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
                   isOpen
                     ? isAlert
                       ? 'border-[#E5B8B5] bg-[#FCEBE9]/45'
-                      : 'border-[#B08D57] bg-[#FBFAF8]'
+                      : isImportant
+                        ? 'border-[#B08D57] bg-[#F7F1E6]/45'
+                        : 'border-[#B08D57] bg-[#FBFAF8]'
                     : 'border-[#E6E3DC] bg-white hover:bg-[#FBFAF8]'
                 }`}
               >
@@ -123,7 +147,11 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                        isAlert ? 'bg-[#FCEBE9] text-[#B3261E]' : 'bg-[#F7F1E6] text-[#9C7A46]'
+                        isAlert
+                          ? 'bg-[#FCEBE9] text-[#B3261E]'
+                          : isImportant
+                            ? 'bg-[#F7F1E6] text-[#9C7A46]'
+                            : 'bg-[#F7F1E6] text-[#9C7A46]'
                       }`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -141,34 +169,53 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({open, onClose}) =
                 </button>
 
                 {isOpen && (
-                  <ul className="space-y-1.5 border-t border-[#ECE9E2] px-4 py-3 text-[13px] leading-relaxed text-[#444444]">
-                    {item.points.map((point, pIdx) => {
-                      const colonIdx = point.indexOf(':');
-                      const hasLabel = colonIdx > 0 && colonIdx < 48;
-                      const label = hasLabel ? point.slice(0, colonIdx) : '';
-                      const desc = hasLabel ? point.slice(colonIdx + 1) : point;
-                      return (
-                        <li key={pIdx} className="flex items-start gap-2">
-                          <span
-                            className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${
-                              isAlert ? 'bg-[#B3261E]' : 'bg-[#B08D57]'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {hasLabel ? (
-                              <>
-                                <strong className="font-bold text-[#2B2B2B]">{label}:</strong>
-                                {desc}
-                              </>
-                            ) : (
-                              point
-                            )}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <div className="space-y-2.5 border-t border-[#ECE9E2] px-4 py-3 text-[13px] leading-relaxed text-[#444444]">
+                    {item.swatches.length > 0 && (
+                      <div className="space-y-1.5 pb-1">
+                        {item.swatches.map((sw, sIdx) => (
+                          <div key={sIdx} className="flex items-center gap-2.5">
+                            <span
+                              className={`h-3.5 w-3.5 shrink-0 rounded-full ${sw.colorClass}`}
+                              aria-hidden="true"
+                            />
+                            <span className="font-medium text-[#2B2B2B]">{sw.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <ul className="space-y-1.5">
+                      {item.lines.map((line, lIdx) => {
+                        const colonIdx = line.indexOf(':');
+                        const hasPrefix =
+                          (line.startsWith('iPhone / Web:') || line.startsWith('Android APK:')) &&
+                          colonIdx > 0;
+                        const label = hasPrefix ? line.slice(0, colonIdx) : '';
+                        const rest = hasPrefix ? line.slice(colonIdx + 1) : line;
+
+                        return (
+                          <li key={lIdx} className="flex items-start gap-2">
+                            <span
+                              className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${
+                                isAlert ? 'bg-[#B3261E]' : 'bg-[#B08D57]'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {hasPrefix ? (
+                                <>
+                                  <strong className="font-bold text-[#2B2B2B]">{label}:</strong>
+                                  {renderTextWithCloudIcon(rest)}
+                                </>
+                              ) : (
+                                renderTextWithCloudIcon(line)
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 )}
               </div>
             );

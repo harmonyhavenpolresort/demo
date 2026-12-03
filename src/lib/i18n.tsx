@@ -213,53 +213,65 @@ export const TRANSLATIONS = {
 
     // Quick Help & Tips Modal
     helpAriaLabel: 'Quick guide and tips',
-    helpTitle: 'Quick Guide & FAQ',
-    helpSubtitle: 'Tap any question below to read',
-    helpCloseBtn: 'Close',
+    helpTitle: 'Quick Guide',
+    helpSubtitle: 'What you need to know for daily use',
+    helpCloseBtn: 'Got it',
     helpItems: [
       {
-        title: '1. What do the colors & icons mean?',
-        points: [
-          'Red: Booked, deposit NOT paid',
-          'Green: Booked, deposit paid',
-          'Blue: Checked in',
-          'Grey: Checked out',
-          'Light green: Empty room (tap to book)',
-          'Cloud icon: Saved on phone, waiting for internet to upload',
+        title: '1. Calendar colors',
+        tone: 'default' as const,
+        swatches: [
+          {colorClass: 'bg-[#B5483C]', label: 'Red – Deposit not paid yet'},
+          {colorClass: 'bg-[#4C7A56]', label: 'Green – Deposit paid'},
+          {colorClass: 'bg-[#2F6690]', label: 'Blue – Checked in'},
+          {colorClass: 'bg-[#A9A59B]', label: 'Gray – Checked out'},
+          {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'Light green – Room available'},
+        ],
+        lines: [
+          'Tap an available room to make a quick booking.',
+          'Tap a guest name to check in/out, edit, or delete.',
+          'A [cloud] icon means the booking is waiting for internet to upload.',
         ],
       },
       {
-        title: '2. How to add or edit a booking fast?',
-        points: [
-          'New booking: Tap any empty light-green box on the calendar.',
-          'Pick dates fast: Tap the calendar icon on Check-in / Check-out, or tap - / + to change nights.',
-          'Required info: Guest name, phone number, and an empty room.',
-          'Edit or check-in/out: Tap any guest name bar on the calendar.',
+        title: '2. How to make a booking',
+        tone: 'default' as const,
+        swatches: [],
+        lines: [
+          'Tap the calendar next to Check-in / Check-out and pick your dates. (You can also change the number of nights with - / +.)',
+          'Enter the guest name, phone number, and room. All three are required.',
+          'If the room is taken, pick another room or another date.',
         ],
       },
       {
-        title: '3. How to prepare BEFORE internet goes out?',
-        points: [
-          'Login needs internet: Always sign in while internet is still ON.',
-          'Stay signed in: Keep "Remember me" checked and do NOT tap Log out.',
-          'Save next month: Open next month’s calendar once while online.',
-          'Ready offline: You can now keep working if internet drops for hours or a full day.',
+        title: '3. Get ready while you have internet (important)',
+        tone: 'important' as const,
+        swatches: [],
+        lines: [
+          'Log in while you have internet.',
+          'Tick "Remember me". Do not log out.',
+          "Open next month's calendar once.",
+          'Then the app keeps working even if the internet is off for 2-3 hours or a whole day.',
         ],
       },
       {
-        title: '4. Can I work offline for 1+ day? How does it upload?',
-        points: [
-          'No small limit: Add bookings, change dates, check in/out, or cancel many times all day offline.',
-          'Android APK: Uploads automatically when internet returns, even if the app is closed.',
-          'iPhone / Web: Open the app once when internet is back so it uploads to Google Sheets.',
+        title: '4. If there is no internet',
+        tone: 'default' as const,
+        swatches: [],
+        lines: [
+          "Don't worry. You can still book, change dates, check in/out, and cancel. When the internet comes back, everything uploads to Google Sheet automatically.",
+          'iPhone / Web: reopen the app once.',
+          'Android APK: it uploads even if the app is closed.',
         ],
       },
       {
-        title: '5. What if I see a red warning or error?',
-        points: [
-          'Room is occupied (red on form): That room is already booked — pick another empty room or date.',
-          'Red banner after internet returns: Another staff booked that room online first while you were offline — check the calendar and move your guest to an empty room.',
-          'Safety tip: Do not clear app/browser data while a cloud icon is showing. (6-digit Viewer code is view-only.)',
+        title: '5. If a room is double-booked',
+        tone: 'alert' as const,
+        swatches: [],
+        lines: [
+          'If you see "Another staff member already took this room" after saving, move the guest to another room.',
+          "If the [cloud] icon is still showing, don't clear the app/browser data.",
+          '(The 6-digit code Viewer account is view-only.)',
         ],
       },
     ],
@@ -461,53 +473,65 @@ export const TRANSLATIONS = {
 
     // Quick Help & Tips Modal
     helpAriaLabel: 'အသုံးပြုနည်း လမ်းညွှန်',
-    helpTitle: 'အမြန်လမ်းညွှန်နှင့် အမေးအဖြေ',
-    helpSubtitle: 'သိလိုသည့် ခေါင်းစဉ်ကို နှိပ်၍ ဖတ်ရှုပါ',
-    helpCloseBtn: 'ပိတ်မည်',
+    helpTitle: 'အသုံးပြုနည်း အကျဉ်း',
+    helpSubtitle: 'နေ့စဉ်သုံးဖို့ သိထားသင့်တာတွေ',
+    helpCloseBtn: 'နားလည်ပါပြီ',
     helpItems: [
       {
-        title: '၁။ အရောင်များနှင့် ပုံလေးများက ဘာအဓိပ္ပာယ်လဲ?',
-        points: [
-          'အနီ: ဘိုကင်ရှိ (စရံမပေးရသေး)',
-          'အစိမ်း: ဘိုကင်ရှိ (စရံပေးပြီး)',
-          'အပြာ: Check-in ဝင်ပြီး',
-          'မီးခိုး: Check-out ထွက်ပြီး',
-          'အစိမ်းနု: အခန်းလွတ် (နှိပ်၍ ဘိုကင်လုပ်နိုင်)',
-          'Cloud ပုံ: ဖုန်းထဲတွင် သိမ်းထားပြီး အင်တာနက်ရချိန် တင်ရန်စောင့်နေ',
+        title: '၁။ ပြက္ခဒိန်က အရောင်တွေ',
+        tone: 'default' as const,
+        swatches: [
+          {colorClass: 'bg-[#B5483C]', label: 'အနီ – စရံ မပေးရသေးပါ'},
+          {colorClass: 'bg-[#4C7A56]', label: 'အစိမ်း – စရံ ပေးပြီးပါပြီ'},
+          {colorClass: 'bg-[#2F6690]', label: 'အပြာ – Check-in ဝင်ပြီး'},
+          {colorClass: 'bg-[#A9A59B]', label: 'မီးခိုး – Check-out ထွက်ပြီး'},
+          {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'အစိမ်းနု – အခန်းလွတ်'},
+        ],
+        lines: [
+          'အခန်းလွတ်ကို နှိပ်ရင် ဘိုကင် အမြန်လုပ်လို့ရပါတယ်။',
+          'ဧည့်သည်နာမည်ကို နှိပ်ရင် Check-in/out၊ ပြင်၊ ဖျက် လုပ်လို့ရပါတယ်။',
+          '[cloud] ပုံလေး မြင်ရရင် အင်တာနက်ရမှ တင်ဖို့ စောင့်နေတာပါ။',
         ],
       },
       {
-        title: '၂။ ဘိုကင်အသစ်ထည့် / ပြင်ဆင်နည်း အမြန်လုပ်ပုံ',
-        points: [
-          'ဘိုကင်အသစ်: ပြက္ခဒိန်ပေါ်ရှိ အခန်းလွတ် အစိမ်းနုကွက်ကို နှိပ်ပါ။',
-          'ရက်စွဲအမြန်ရွေးရန်: Check-in / Check-out ဘေးရှိ ပြက္ခဒိန်ပုံကို နှိပ်ပါ (သို့မဟုတ် - / + ဖြင့် ညအရေအတွက်ပြောင်းပါ)။',
-          'မဖြစ်မနေထည့်ရန်: ဧည့်သည်အမည်၊ ဖုန်းနံပါတ်နှင့် အခန်းလွတ်။',
-          'ပြင်ဆင် / Check-in-out: ပြက္ခဒိန်ပေါ်ရှိ ဧည့်သည်နာမည်ကို နှိပ်ပါ။',
+        title: '၂။ ဘိုကင် လုပ်နည်း',
+        tone: 'default' as const,
+        swatches: [],
+        lines: [
+          'Check-in / Check-out ဘေးက ပြက္ခဒိန်ကို နှိပ်ပြီး ရက်ရွေးပါ။ (ညအရေအတွက်ကို - / + နဲ့လည်း ပြောင်းလို့ရပါတယ်။)',
+          'ဧည့်သည်နာမည်၊ ဖုန်းနံပါတ်၊ အခန်း ထည့်ပါ။ သုံးခုလုံး လိုပါတယ်။',
+          'အခန်း မလွတ်ရင် တခြားအခန်း ဒါမှမဟုတ် တခြားရက် ရွေးပါ။',
         ],
       },
       {
-        title: '၃။ အင်တာနက်မပြတ်မီ ဘာကြိုလုပ်ထားရမလဲ?',
-        points: [
-          'Login ဝင်ရန် အင်တာနက်လို: အင်တာနက်ရှိနေစဉ် ကြိုတင် Login ဝင်ထားပါ။',
-          'အကောင့်မထွက်ပါနှင့်: "Remember me" ကို အမှန်ခြစ်ထားပြီး Log out မနှိပ်ပါနှင့်။',
-          'နောက်လကို ကြိုဖွင့်ပါ: အင်တာနက်ရှိစဉ် နောက်လပြက္ခဒိန်ကို တစ်ကြိမ်ဖွင့်ကြည့်ထားပါ။',
-          'အသင့်ဖြစ်ပါပြီ: အင်တာနက် ၂-၃ နာရီ သို့မဟုတ် ၁ ရက်ပြတ်သော်လည်း ဆက်သုံးနိုင်ပါသည်။',
+        title: '၃။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
+        tone: 'important' as const,
+        swatches: [],
+        lines: [
+          'အင်တာနက်ရှိတုန်း Login ဝင်ထားပါ။',
+          '"Remember me" ကို အမှန်ခြစ်ပါ။ Log out မလုပ်ပါနဲ့။',
+          'နောက်လ ပြက္ခဒိန်ကိုလည်း တစ်ခါ ဖွင့်ထားပါ။',
+          'ဒီလိုလုပ်ထားရင် အင်တာနက် ၂-၃ နာရီ ဒါမှမဟုတ် ၁ ရက် ပြတ်သွားလည်း ဆက်သုံးလို့ရပါတယ်။',
         ],
       },
       {
-        title: '၄။ ၁ ရက်လုံး အော့ဖ်လိုင်းသုံးလို့ရလား? ဘယ်လိုပြန်တက်လဲ?',
-        points: [
-          'ကန့်သတ်ချက်နည်းနည်းမရှိပါ: တစ်နေကုန် ဘိုကင်အသစ်ထည့်၊ ရက်ပြောင်း၊ Check-in/out နှင့် ဖျက်သိမ်းမှုများစွာ လုပ်နိုင်ပါသည်။',
-          'Android APK: အင်တာနက်ပြန်ရချိန်တွင် အက်ပ်ပိတ်ထားသော်လည်း အလိုအလျောက် တင်ပေးပါသည်။',
-          'iPhone / Web: အင်တာနက်ပြန်ရချိန်တွင် အက်ပ်ကို တစ်ကြိမ်ပြန်ဖွင့်ပေးမှ Google Sheet သို့ တက်ပါမည်။',
+        title: '၄။ အင်တာနက် မရှိရင်',
+        tone: 'default' as const,
+        swatches: [],
+        lines: [
+          'စိတ်မပူပါနဲ့။ ဘိုကင်၊ ရက်ပြောင်း၊ Check-in/out၊ ဖျက်သိမ်းမှု အားလုံး လုပ်လို့ရပါတယ်။ အင်တာနက်ပြန်ရရင် Google Sheet ထဲ အလိုအလျောက် တင်ပေးပါမယ်။',
+          'iPhone / Web: အက်ပ်ကို တစ်ခါ ပြန်ဖွင့်ပါ။',
+          'Android APK: ပိတ်ထားလည်း တင်ပေးပါတယ်။',
         ],
       },
       {
-        title: '၅။ အနီရောင်သတိပေးချက် ပေါ်လာလျှင် ဘာလုပ်ရမလဲ?',
-        points: [
-          'ဖောင်ထဲ၌ "အခန်းမအားပါ" ပြလျှင်: ထိုအခန်းတွင် ဧည့်သည်ရှိပြီးသားဖြစ်၍ အခြားအခန်းလွတ် သို့မဟုတ် ရက်ပြောင်းရွေးပါ။',
-          'အင်တာနက်ပြန်ရချိန် အပေါ်၌ အနီသတိပေးချက်ပေါ်လျှင်: သင်အော့ဖ်လိုင်းဖြစ်နေစဉ် အခြားဝန်ထမ်းက ထိုအခန်းကို အွန်လိုင်းမှ ဦးစွာဘိုကင်လုပ်ထားပြီးဖြစ်၍ အခြားအခန်းလွတ်သို့ ပြောင်းပေးပါ။',
-          'သတိထားရန်: Cloud ပုံရှိနေစဉ် အက်ပ်/ဘရောက်ဇာ Data မဖျက်ပါနှင့်။ (ဂဏန်း ၆ လုံး Viewer ကုဒ်သည် ကြည့်ရှုရန်သာ ဖြစ်ပါသည်။)',
+        title: '၅။ အခန်း ထပ်နေရင်',
+        tone: 'alert' as const,
+        swatches: [],
+        lines: [
+          'Save လုပ်ပြီးနောက် "တခြားဝန်ထမ်းက ဒီအခန်းကို အရင်ယူထားပြီးပါပြီ" လို့ ပေါ်လာရင် တခြားအခန်းကို ပြောင်းပေးပါ။',
+          '[cloud] ပုံ ရှိနေသေးရင် အက်ပ် / ဘရောက်ဇာ Data မဖျက်ပါနဲ့။',
+          '(ကုဒ် ၆ လုံး Viewer အကောင့်က ကြည့်ရုံပဲ ရပါတယ်။)',
         ],
       },
     ],
