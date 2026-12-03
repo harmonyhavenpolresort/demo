@@ -210,6 +210,34 @@ export const TRANSLATIONS = {
     msgCancelOnline: 'Booking cancelled on Google Sheet.',
     msgCancelFailed: 'Cancel failed.',
     msgSessionExpiredQueue: 'Session expired. Saved to offline queue—sign in again to sync.',
+
+    // Quick Help & Tips Modal
+    helpAriaLabel: 'Quick guide and tips',
+    helpTitle: 'Quick Guide & FAQ',
+    helpSubtitle: 'Must-know tips for daily hotel use',
+    helpCloseBtn: 'Got it',
+    helpItems: [
+      {
+        title: 'Calendar Colors, Tap & Cloud Icon',
+        body: 'Red = unpaid deposit, Green = paid, Blue = checked in, Grey = checked out, Light green = empty. Tap any empty box to book fast, or tap a guest bar to check in/out, edit, or cancel. A small cloud icon means saved offline and waiting to upload.',
+      },
+      {
+        title: 'Pick Dates Fast & Required Info',
+        body: 'Tap the calendar icon on Check-in / Check-out to pick dates, or tap - / + for nights. Guest name, phone number, and an empty room are required—if a room warns red (occupied), choose another empty room or date.',
+      },
+      {
+        title: 'Prepare Before Internet Goes Out (Important)',
+        body: 'Internet is required to log in. Always sign in while internet is ON (keep Remember me checked and do not tap Log out), and open next month once while online—then you stay ready if internet drops for 2–3 hours or a full day.',
+      },
+      {
+        title: 'Offline All Day (1+ Day) & Auto-Upload',
+        body: 'No small limit: you can add, change dates, check in/out, or cancel dozens of bookings offline all day. Everything uploads to Google Sheets in order when internet returns (iPhone / Web: open the app once online; Android APK: uploads even when closed).',
+      },
+      {
+        title: 'Red Warning & Important Safety Tips',
+        body: 'If a red warning banner appears after syncing, another staff member booked that room online first—check the calendar and move your guest to an empty room. Do not clear browser/app data while a cloud icon is showing. (6-digit Viewer passcode is view-only.)',
+      },
+    ],
   },
   my: {
     brandSubtitle: 'ဘိုကင်',
@@ -405,6 +433,34 @@ export const TRANSLATIONS = {
     msgCancelOnline: 'ဘိုကင်ကို Google Sheet တွင် ဖျက်သိမ်းပြီးပါပြီ။',
     msgCancelFailed: 'ဖျက်သိမ်း၍မရပါ။',
     msgSessionExpiredQueue: 'အကောင့်ဝင်ချိန်ကုန်ဆုံးသွားပါသည် - ဖုန်းထဲတွင် သိမ်းထားပြီး ထပ်မံဝင်ရောက်ပါက တင်ပေးပါမည်။',
+
+    // Quick Help & Tips Modal
+    helpAriaLabel: 'အသုံးပြုနည်း လမ်းညွှန်',
+    helpTitle: 'အမြန်လမ်းညွှန်နှင့် အမေးများသောမေးခွန်းများ',
+    helpSubtitle: 'နေ့စဉ်အသုံးပြုရန် မရှိမဖြစ် သိထားသင့်သည်များ',
+    helpCloseBtn: 'နားလည်ပါပြီ',
+    helpItems: [
+      {
+        title: 'ပြက္ခဒိန် အရောင်များ၊ အမြန်နှိပ်သုံးနည်းနှင့် Cloud ပုံ',
+        body: 'အနီ = စရံမပေးရသေး၊ အစိမ်း = စရံပေးပြီး၊ အပြာ = Check-in ဝင်ပြီး၊ မီးခိုး = Check-out ထွက်ပြီး၊ အစိမ်းနု = အခန်းလွတ်။ အခန်းလွတ်ကိုနှိပ်၍ အမြန်ဘိုကင်လုပ်နိုင်ပြီး ဧည့်သည်နာမည်ကိုနှိပ်၍ Check-in/out၊ ပြင်ဆင်၊ ဖျက်သိမ်းနိုင်သည်။ Cloud ပုံလေးပေါ်နေပါက အင်တာနက်ရချိန်တင်ရန် စောင့်နေခြင်းဖြစ်ပါသည်။',
+      },
+      {
+        title: 'ရက်စွဲအမြန်ရွေးနည်းနှင့် လိုအပ်သောအချက်အလက်',
+        body: 'Check-in / Check-out ဘေးရှိ ပြက္ခဒိန်ပုံကိုနှိပ်၍ ရက်ရွေးပါ သို့မဟုတ် - / + ဖြင့် ညအရေအတွက်ပြောင်းပါ။ ဧည့်သည်အမည်၊ ဖုန်းနံပါတ်နှင့် အခန်းလွတ် ထည့်ရန်လိုပြီး အခန်းမအားကြောင်း အနီပြပါက အခြားအခန်းလွတ် သို့မဟုတ် ရက်ပြောင်းရွေးပါ။',
+      },
+      {
+        title: 'အင်တာနက်မပြတ်မီ ကြိုတင်ပြင်ဆင်ထားရန် (အရေးကြီး)',
+        body: 'အကောင့်ဝင်ရန် အင်တာနက်လိုအပ်ပါသည်။ အင်တာနက်ရှိနေစဉ် ကြိုတင် Login ဝင်ထားပါ (Remember me ကို အမှန်ခြစ်ထားပြီး Log out မနှိပ်ပါနှင့်)။ နောက်လပြက္ခဒိန်ကိုလည်း တစ်ကြိမ်ဖွင့်ထားပါက အင်တာနက် ၂-၃ နာရီ သို့မဟုတ် ၁ ရက်ပြတ်သော်လည်း အဆင်ပြေစွာ ဆက်သုံးနိုင်ပါသည်။',
+      },
+      {
+        title: 'တစ်နေကုန် (၁+ ရက်) အော့ဖ်လိုင်းသုံးခြင်းနှင့် တင်ပုံ',
+        body: 'အရေအတွက် ကန့်သတ်ချက်နည်းနည်းမရှိပါ — တစ်နေကုန် ဘိုကင်အသစ်ထည့်၊ ရက်ပြောင်း၊ Check-in/out နှင့် ဖျက်သိမ်းမှုများစွာ လုပ်နိုင်ပါသည်။ အင်တာနက်ပြန်ရချိန်တွင် Google Sheet သို့ အစီအစဉ်အတိုင်း အလိုအလျောက် တင်ပေးပါမည် (iPhone / Web တွင် အက်ပ်ကို တစ်ကြိမ်ပြန်ဖွင့်ပါ၊ Android APK တွင် ပိတ်ထားသော်လည်း တင်ပေးပါသည်)။',
+      },
+      {
+        title: 'အနီရောင်သတိပေးချက်နှင့် သတိထားရမည့်အချက်များ',
+        body: 'တင်ပြီးချိန် အပေါ်၌ အနီရောင်သတိပေးချက်ပေါ်ပါက အခြားဝန်ထမ်းတစ်ဦးက ထိုအခန်းကို အွန်လိုင်းမှ ဦးစွာဘိုကင်လုပ်ထားပြီးဖြစ်၍ အခြားအခန်းလွတ်သို့ ပြောင်းပေးပါ။ Cloud ပုံရှိနေစဉ် အက်ပ်/ဘရောက်ဇာ Data မဖျက်ပါနှင့်။ (ဂဏန်း ၆ လုံး Viewer အကောင့်သည် ကြည့်ရှုရန်သာ ဖြစ်ပါသည်။)',
+      },
+    ],
   },
 } as const;
 

@@ -1,11 +1,12 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {AlertTriangle, CalendarDays, PlusCircle, WifiOff, X} from 'lucide-react';
+import {AlertTriangle, CalendarDays, HelpCircle, PlusCircle, WifiOff, X} from 'lucide-react';
 import {BookingForm} from './components/BookingForm';
 import {BookingModal} from './components/BookingModal';
 import {CalendarGrid} from './components/CalendarGrid';
 import {ConnectionSetupModal} from './components/ConnectionSetupModal';
 import {LoginView} from './components/LoginView';
 import {PWAInstallButton} from './components/PWAInstallButton';
+import {QuickHelpModal} from './components/QuickHelpModal';
 import {useOnlineStatus} from './hooks/useOnlineStatus';
 import {
   callAppsScriptBridge,
@@ -58,6 +59,7 @@ export default function App() {
   const [autoNotice, setAutoNotice] = useState<string | null>(null);
   const [syncWarnings, setSyncWarnings] = useState<RejectedSyncItem[]>([]);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
@@ -464,6 +466,17 @@ export default function App() {
                 မြန်မာ
               </button>
             </div>
+            {session && (
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-white/30 bg-[#2E2E2E] text-white/90 transition-colors hover:border-[#B08D57] hover:text-white sm:h-[38px] sm:w-[38px]"
+                aria-label={t.helpAriaLabel}
+                title={t.helpTitle}
+              >
+                <HelpCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
+              </button>
+            )}
             <PWAInstallButton />
             {session && (
               <div className="text-right text-xs leading-snug text-[#E8E6E1]">
@@ -654,6 +667,9 @@ export default function App() {
         onClose={() => setSetupOpen(false)}
         onScriptUrlSaved={(next) => setScriptUrl(next)}
       />
+
+      {/* Compact Bilingual Quick Guide & FAQ */}
+      <QuickHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }
