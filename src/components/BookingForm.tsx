@@ -666,6 +666,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   <option value="Confirmed">{translateStatus('Confirmed', lang)}</option>
                   <option value="Checked-in">{translateStatus('Checked-in', lang)}</option>
                   <option value="Checked-out">{translateStatus('Checked-out', lang)}</option>
+                  <option value="Clean">{translateStatus('Clean', lang)}</option>
                 </select>
               </div>
             )}

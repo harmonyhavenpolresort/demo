@@ -4,6 +4,7 @@ import {
   Calendar,
   CalendarDays,
   ChevronDown,
+  ClipboardCheck,
   CloudUpload,
   Eye,
   HelpCircle,
@@ -19,7 +20,7 @@ interface QuickHelpModalProps {
   onClose: () => void;
 }
 
-const STAFF_ICONS = [CalendarDays, Calendar, Lock, WifiOff, AlertTriangle];
+const STAFF_ICONS = [CalendarDays, Calendar, ClipboardCheck, Lock, WifiOff, AlertTriangle];
 const VIEWER_ICONS = [CalendarDays, Eye, Lock, WifiOff];
 
 function renderTextWithCloudIcon(text: string): React.ReactNode {

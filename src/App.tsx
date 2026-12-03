@@ -351,7 +351,7 @@ export default function App() {
     setActiveView('form');
   };
 
-  const handleStatusAction = async (bookingId: string, actionType: 'checkin' | 'checkout') => {
+  const handleStatusAction = async (bookingId: string, actionType: 'checkin' | 'checkout' | 'clean') => {
     const res = await submitRoomStatus(session?.token ?? null, bookingId, actionType);
     if (res.expired && !res.queuedOffline) {
       await handleLogout();

@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Check, CloudUpload, DoorOpen, KeyRound, X} from 'lucide-react';
+import {Check, CloudUpload, DoorOpen, KeyRound, Sparkles, X} from 'lucide-react';
 import {formatMmk, isoToDmy, todayIso} from '../lib/dateUtils';
 import {translateStatus, useLanguage} from '../lib/i18n';
 import type {Booking} from '../types/booking';
@@ -11,7 +11,7 @@ interface BookingModalProps {
   showDeposit: boolean;
   onClose: () => void;
   onEdit: (booking: Booking) => void;
-  onStatusAction: (bookingId: string, actionType: 'checkin' | 'checkout') => Promise<void>;
+  onStatusAction: (bookingId: string, actionType: 'checkin' | 'checkout' | 'clean') => Promise<void>;
   onCancelAction: (bookingId: string, whole: boolean) => Promise<void>;
 }
 
@@ -26,7 +26,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   onCancelAction,
 }) => {
   const {lang, t} = useLanguage();
-  const [confirmStep, setConfirmStep] = useState<'checkin' | 'checkout' | 'cancelOne' | 'cancelAll' | null>(null);
+  const [confirmStep, setConfirmStep] = useState<'checkin' | 'checkout' | 'clean' | 'cancelOne' | 'cancelAll' | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const isPaid = booking.deposit === 'Paid';
   const canCheckInFuture = isStaff || booking.ci <= today;
 
-  const runAction = async (step: 'checkin' | 'checkout' | 'cancelOne' | 'cancelAll') => {
+  const runAction = async (step: 'checkin' | 'checkout' | 'clean' | 'cancelOne' | 'cancelAll') => {
     if (confirmStep !== step) {
       setConfirmStep(step);
       return;
@@ -50,6 +50,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     try {
       if (step === 'checkin') await onStatusAction(booking.id, 'checkin');
       else if (step === 'checkout') await onStatusAction(booking.id, 'checkout');
+      else if (step === 'clean') await onStatusAction(booking.id, 'clean');
       else if (step === 'cancelOne') await onCancelAction(booking.id, false);
       else if (step === 'cancelAll') await onCancelAction(booking.id, true);
     } finally {
@@ -196,6 +197,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             >
               <DoorOpen className="h-4 w-4" aria-hidden="true" />
               <span>{confirmStep === 'checkout' ? t.tapAgainConfirm : t.checkOutBtn}</span>
+            </button>
+          )}
+
+          {canStatus && booking.status === 'Checked-out' && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => runAction('clean')}
+              className="col-span-2 flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B45A78] px-4 py-2.5 text-[15px] font-bold text-white hover:opacity-90 disabled:opacity-55"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>{confirmStep === 'clean' ? t.tapAgainConfirm : t.markCleanBtn}</span>
             </button>
           )}
 

@@ -501,7 +501,7 @@ export async function submitUpdateBooking(
 export async function submitRoomStatus(
   token: string | null,
   id: string,
-  actionType: 'checkin' | 'checkout',
+  actionType: 'checkin' | 'checkout' | 'clean',
 ): Promise<{ok: boolean; queuedOffline?: boolean; expired?: boolean; message: string}> {
   const t = TRANSLATIONS[getStoredLanguage()];
   const meta = await loadWorkspaceMeta();

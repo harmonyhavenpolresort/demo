@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef} from 'react';
-import {Check, ChevronLeft, ChevronRight, CloudUpload, DoorOpen, KeyRound, X} from 'lucide-react';
+import {Check, ChevronLeft, ChevronRight, CloudUpload, DoorOpen, KeyRound, Sparkles, X} from 'lucide-react';
 import {DAYS_SHORT, formatIsoDate, MONTHS, todayIso} from '../lib/dateUtils';
 import {useLanguage} from '../lib/i18n';
 import type {Booking, Room} from '../types/booking';
@@ -113,6 +113,10 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
               <DoorOpen className="h-3.5 w-3.5 text-[#6F6A60]" aria-hidden="true" />
               <span>{t.legendCheckedOut}</span>
             </span>
+            <span className="inline-flex items-center gap-1">
+              <Sparkles className="h-3.5 w-3.5 text-[#B45A78]" aria-hidden="true" />
+              <span>{t.legendClean}</span>
+            </span>
           </>
         ) : (
           <>
@@ -127,6 +131,10 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B5483C]" />
               <span>{t.legendCheckedOut}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B45A78]" />
+              <span>{t.legendClean}</span>
             </span>
           </>
         )}
@@ -226,12 +234,16 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         bgClass = 'bg-[#2F6690]';
                       } else if (b.status === 'Checked-out') {
                         bgClass = 'bg-[#A9A59B]';
+                      } else if (b.status === 'Clean') {
+                        bgClass = 'bg-[#B45A78]';
                       }
                     } else {
                       if (b.status === 'Checked-in') {
                         bgClass = 'bg-[#4C7A56]';
                       } else if (b.status === 'Checked-out') {
                         bgClass = 'bg-[#B5483C]';
+                      } else if (b.status === 'Clean') {
+                        bgClass = 'bg-[#B45A78]';
                       }
                     }
 
@@ -249,6 +261,9 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                           )}
                           {b.status === 'Checked-out' && (
                             <DoorOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          {b.status === 'Clean' && (
+                            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           )}
                           {useDepositPalette && (
                             isPaid ? (

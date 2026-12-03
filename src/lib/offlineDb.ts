@@ -626,11 +626,16 @@ export async function queueOfflineUpdateBooking(
 
 export async function queueOfflineRoomStatus(
   id: string,
-  actionType: 'checkin' | 'checkout',
+  actionType: 'checkin' | 'checkout' | 'clean',
 ): Promise<SyncQueueItem> {
   const all = await getAllBookings();
   const existing = all.find((b) => b.id === id);
-  const nextStatus = actionType === 'checkin' ? 'Checked-in' : 'Checked-out';
+  const nextStatus =
+    actionType === 'checkin'
+      ? 'Checked-in'
+      : actionType === 'checkout'
+        ? 'Checked-out'
+        : 'Clean';
 
   const pendingAdd = await findPendingAddItemForTempBooking(id);
   if (pendingAdd && pendingAdd.tempId) {
@@ -662,7 +667,7 @@ export async function queueOfflineRoomStatus(
       return updatedQueueItem;
     }
 
-    // Multi-room LOCAL booking: split the checked-in/out room into its own addBooking
+    // Multi-room LOCAL booking: split the status-changed room into its own addBooking
     const slotIdx = getSlotIndexForTempBooking(tempId, id, oldRooms, existing?.room);
     const targetRoomBlock = oldRooms[slotIdx] ?? {
       room: existing?.room ?? '',
@@ -707,13 +712,15 @@ export async function queueOfflineRoomStatus(
     ]);
   }
 
+  const actionLabel =
+    actionType === 'checkin' ? 'Check in' : actionType === 'checkout' ? 'Check out' : 'Clean';
   const queueItem: SyncQueueItem = {
     queueId: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt: Date.now(),
     action: 'setRoomStatus',
     targetId: id,
     payload: {id, actionType},
-    summary: `${actionType === 'checkin' ? 'Check in' : 'Check out'}: ${existing?.name ?? id} (Room ${existing?.room ?? ''})`,
+    summary: `${actionLabel}: ${existing?.name ?? id} (Room ${existing?.room ?? ''})`,
     attempts: 0,
   };
   await enqueueSyncItem(queueItem);

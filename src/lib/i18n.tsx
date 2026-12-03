@@ -69,6 +69,7 @@ export const TRANSLATIONS = {
     legendDepositPaid: 'Deposit paid',
     legendCheckedIn: 'Checked in',
     legendCheckedOut: 'Checked out',
+    legendClean: 'Clean',
     legendBooked: 'Booked',
     legendVacantTap: 'Vacant (tap to book)',
     legendVacant: 'Vacant',
@@ -137,6 +138,7 @@ export const TRANSLATIONS = {
     statusConfirmed: 'Confirmed',
     statusCheckedIn: 'Checked-in',
     statusCheckedOut: 'Checked-out',
+    statusClean: 'Clean',
 
     // Booking Modal
     pendingSyncNote: 'Saved on this device — will auto-upload when internet is back.',
@@ -153,6 +155,7 @@ export const TRANSLATIONS = {
     tapAgainConfirm: 'Tap again to confirm',
     checkInBtn: 'Check in',
     checkOutBtn: 'Check out',
+    markCleanBtn: 'Clean',
     editBtn: 'Edit',
     closeBtn: 'Close',
     cancelThisRoomBtn: 'Cancel this room',
@@ -225,11 +228,12 @@ export const TRANSLATIONS = {
           {colorClass: 'bg-[#4C7A56]', label: 'Green – Deposit paid'},
           {colorClass: 'bg-[#2F6690]', label: 'Blue – Checked in'},
           {colorClass: 'bg-[#A9A59B]', label: 'Gray – Checked out'},
+          {colorClass: 'bg-[#B45A78]', label: 'Pink – Clean (done)'},
           {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'Light green – Room available'},
         ],
         lines: [
           'Tap an available room to make a quick booking.',
-          'Tap a guest name to check in/out, edit, or delete.',
+          'Tap a guest name to check in/out, mark clean, edit, or delete.',
           'A [cloud] icon means the booking is waiting for internet to upload.',
         ],
       },
@@ -244,7 +248,17 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '3. Get ready while you have internet (important)',
+        title: '3. Daily checklist',
+        tone: 'default' as const,
+        swatches: [],
+        lines: [
+          'Room status: When the guest arrives, tap Check in. When they leave, tap Check out. After the room is cleaned, tap Clean.',
+          'After 6:00 PM: If a guest has not arrived yet, tap their phone number on the booking and call to confirm.',
+          'Special request: Please read the Special request carefully for every room.',
+        ],
+      },
+      {
+        title: '4. Get ready while you have internet (important)',
         tone: 'important' as const,
         swatches: [],
         lines: [
@@ -255,17 +269,17 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '4. If there is no internet',
+        title: '5. If there is no internet',
         tone: 'default' as const,
         swatches: [],
         lines: [
-          "Don't worry. You can still book, change dates, check in/out, and cancel. When the internet comes back, everything uploads to Google Sheet automatically.",
+          "Don't worry. You can still book, change dates, check in/out, mark clean, and cancel. When the internet comes back, everything uploads to Google Sheet automatically.",
           'iPhone / Web: Upload will NOT run while the app is closed. You must open the app once internet is back so bookings upload to Google Sheet.',
           'Android APK: Uploads automatically when internet returns, even if the app is closed.',
         ],
       },
       {
-        title: '5. If a room is double-booked',
+        title: '6. If a room is double-booked',
         tone: 'alert' as const,
         swatches: [],
         lines: [
@@ -280,6 +294,7 @@ export const TRANSLATIONS = {
       {colorClass: 'bg-[#2F6690]', label: 'Blue – Booked'},
       {colorClass: 'bg-[#4C7A56]', label: 'Green – Checked in'},
       {colorClass: 'bg-[#B5483C]', label: 'Red – Checked out'},
+      {colorClass: 'bg-[#B45A78]', label: 'Pink – Clean'},
       {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'Light green – Room available'},
     ],
     viewerHelpItems: [
@@ -294,8 +309,9 @@ export const TRANSLATIONS = {
         title: '2. What can I do here?',
         tone: 'default' as const,
         lines: [
-          'View only: Check which rooms are occupied, checking in today, or checking out for cleaning.',
-          'Only reception staff can add, edit, or cancel bookings.',
+          'View schedule: Check which rooms are occupied (Green), Checked-out (Red) to clean, or Clean (Pink).',
+          'Special request: Please read the Special request carefully for every room.',
+          'Bookings: Only reception staff can add, edit, or cancel bookings.',
         ],
       },
       {
@@ -371,6 +387,7 @@ export const TRANSLATIONS = {
     legendDepositPaid: 'စရံငွေ ပေးပြီး',
     legendCheckedIn: 'Check-in ဝင်ပြီး',
     legendCheckedOut: 'Check-out ထွက်ပြီး',
+    legendClean: 'သန့်ရှင်းရေးပြီး',
     legendBooked: 'ဘိုကင်ရှိ',
     legendVacantTap: 'အခန်းလွတ် (နှိပ်၍ ဘိုကင်လုပ်ပါ)',
     legendVacant: 'အခန်းလွတ်',
@@ -439,6 +456,7 @@ export const TRANSLATIONS = {
     statusConfirmed: 'အတည်ပြုပြီး',
     statusCheckedIn: 'Check-in ဝင်ပြီး',
     statusCheckedOut: 'Check-out ထွက်ပြီး',
+    statusClean: 'သန့်ရှင်းရေးပြီး',
 
     // Booking Modal
     pendingSyncNote: 'ဤဖုန်းထဲတွင် သိမ်းထားပါသည် — အင်တာနက်ပြန်ရချိန်တွင် အလိုအလျောက် တင်ပေးပါမည်။',
@@ -455,6 +473,7 @@ export const TRANSLATIONS = {
     tapAgainConfirm: 'အတည်ပြုရန် ထပ်နှိပ်ပါ',
     checkInBtn: 'Check-in ဝင်မည်',
     checkOutBtn: 'Check-out ထွက်မည်',
+    markCleanBtn: 'သန့်ရှင်းရေးပြီးပြီ',
     editBtn: 'ပြင်ဆင်မည်',
     closeBtn: 'ပိတ်မည်',
     cancelThisRoomBtn: 'ဤအခန်းကို ဖျက်မည်',
@@ -527,11 +546,12 @@ export const TRANSLATIONS = {
           {colorClass: 'bg-[#4C7A56]', label: 'အစိမ်း – စရံ ပေးပြီးပါပြီ'},
           {colorClass: 'bg-[#2F6690]', label: 'အပြာ – Check-in ဝင်ပြီး'},
           {colorClass: 'bg-[#A9A59B]', label: 'မီးခိုး – Check-out ထွက်ပြီး'},
+          {colorClass: 'bg-[#B45A78]', label: 'ပန်းရောင် – သန့်ရှင်းရေးပြီး'},
           {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'အစိမ်းနု – အခန်းလွတ်'},
         ],
         lines: [
           'အခန်းလွတ်ကို နှိပ်ရင် ဘိုကင် အမြန်လုပ်လို့ရပါတယ်။',
-          'ဧည့်သည်နာမည်ကို နှိပ်ရင် Check-in/out၊ ပြင်၊ ဖျက် လုပ်လို့ရပါတယ်။',
+          'ဧည့်သည်နာမည်ကို နှိပ်ရင် Check-in/out၊ သန့်ရှင်းရေးပြီးပြီ၊ ပြင်၊ ဖျက် လုပ်လို့ရပါတယ်။',
           '[cloud] ပုံလေး မြင်ရရင် အင်တာနက်ရမှ တင်ဖို့ စောင့်နေတာပါ။',
         ],
       },
@@ -546,7 +566,17 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '၃။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
+        title: '၃။ နေ့စဉ် လုပ်ဆောင်ရမည့်စာရင်း',
+        tone: 'default' as const,
+        swatches: [],
+        lines: [
+          'အခန်းအခြေအနေ: ဧည့်သည်ရောက်လာရင် Check-in ဝင်မည် နှိပ်ပါ။ ထွက်သွားရင် Check-out ထွက်မည် ပြောင်းပါ။ အခန်းသန့်ရှင်းရေး ပြီးရင် သန့်ရှင်းရေးပြီးပြီ ပြောင်းပေးပါ။',
+          'ညနေ ၆ နာရီကျော်ရင်: ဧည့်သည် မရောက်သေးပါက ဘိုကင်ထဲက ဖုန်းနံပါတ်ကို နှိပ်ပြီး ဆက်သွယ်အတည်ပြုပေးပါ။',
+          'အထူးတောင်းဆိုချက်: အခန်းတိုင်းအတွက် အထူးတောင်းဆိုချက်ကို သေချာဖတ်ပေးပါ။',
+        ],
+      },
+      {
+        title: '၄။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
         tone: 'important' as const,
         swatches: [],
         lines: [
@@ -557,17 +587,17 @@ export const TRANSLATIONS = {
         ],
       },
       {
-        title: '၄။ အင်တာနက် မရှိရင်',
+        title: '၅။ အင်တာနက် မရှိရင်',
         tone: 'default' as const,
         swatches: [],
         lines: [
-          'စိတ်မပူပါနဲ့။ ဘိုကင်၊ ရက်ပြောင်း၊ Check-in/out၊ ဖျက်သိမ်းမှု အားလုံး လုပ်လို့ရပါတယ်။ အင်တာနက်ပြန်ရရင် Google Sheet ထဲ အလိုအလျောက် တင်ပေးပါမယ်။',
+          'စိတ်မပူပါနဲ့။ ဘိုကင်၊ ရက်ပြောင်း၊ Check-in/out၊ သန့်ရှင်းရေးပြီးပြီ၊ ဖျက်သိမ်းမှု အားလုံး လုပ်လို့ရပါတယ်။ အင်တာနက်ပြန်ရရင် Google Sheet ထဲ အလိုအလျောက် တင်ပေးပါမယ်။',
           'iPhone / ဝက်ဘ်ဘရောက်ဇာ: ပိတ်ထားရင် Google Sheet ထဲ မတက်ပါဘူး။ အင်တာနက်ပြန်ရတဲ့အခါ ဖုန်းအက်ပ် / ဝက်ဘ်ကို တစ်ခါ ပြန်ဖွင့်ပေးမှ ဘိုကင်တွေ တက်ပါမယ်။',
           'Android ဖုန်းအက်ပ်: ပိတ်ထားလည်း အင်တာနက်ပြန်ရတာနဲ့ အလိုအလျောက် တင်ပေးပါတယ်။',
         ],
       },
       {
-        title: '၅။ အခန်း ထပ်နေရင်',
+        title: '၆။ အခန်း ထပ်နေရင်',
         tone: 'alert' as const,
         swatches: [],
         lines: [
@@ -582,6 +612,7 @@ export const TRANSLATIONS = {
       {colorClass: 'bg-[#2F6690]', label: 'အပြာ – ဘိုကင်ရှိ'},
       {colorClass: 'bg-[#4C7A56]', label: 'အစိမ်း – Check-in ဝင်ပြီး'},
       {colorClass: 'bg-[#B5483C]', label: 'အနီ – Check-out ထွက်ပြီး'},
+      {colorClass: 'bg-[#B45A78]', label: 'ပန်းရောင် – သန့်ရှင်းရေးပြီး'},
       {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'အစိမ်းနု – အခန်းလွတ်'},
     ],
     viewerHelpItems: [
@@ -596,8 +627,9 @@ export const TRANSLATIONS = {
         title: '၂။ ဒီအကောင့်နဲ့ ဘာတွေလုပ်လို့ရလဲ',
         tone: 'default' as const,
         lines: [
-          'ကြည့်ရှုရန်သာ: ဘယ်အခန်းတွေ ဧည့်သည်ရှိလဲ၊ ဒီနေ့ ဘယ်အခန်းတွေ Check-in/out ရှိလဲဆိုတာ ကြည့်လို့ရပါတယ်။',
-          'ပြင်ဆင်ခွင့်မရှိပါ: ဘိုကင်အသစ်ထည့်၊ ပြင်၊ ဖျက်တာတွေကို ဧည့်ကြိုဝန်ထမ်းကပဲ လုပ်လို့ရပါတယ်။',
+          'အချိန်ဇယား: ဘယ်အခန်းတွေ ဧည့်သည်ရှိလဲ (အစိမ်း)၊ သန့်ရှင်းရေးလုပ်ဖို့ Check-out ထွက်ပြီးပြီလဲ (အနီ)၊ သန့်ရှင်းရေးပြီးပြီလဲ (ပန်းရောင်) ဆိုတာ ကြည့်လို့ရပါတယ်။',
+          'အထူးတောင်းဆိုချက်: အခန်းတိုင်းအတွက် အထူးတောင်းဆိုချက်ကို သေချာဖတ်ပေးပါ။',
+          'ဘိုကင်: ဘိုကင်အသစ်ထည့်၊ ပြင်၊ ဖျက်တာတွေကို ဧည့်ကြိုဝန်ထမ်းကပဲ လုပ်လို့ရပါတယ်။',
         ],
       },
       {
@@ -630,6 +662,7 @@ export function translateStatus(status: string, lang: AppLanguage): string {
   if (status === 'Confirmed') return dict.statusConfirmed;
   if (status === 'Checked-in') return dict.statusCheckedIn;
   if (status === 'Checked-out') return dict.statusCheckedOut;
+  if (status === 'Clean') return dict.statusClean;
   return status;
 }
 

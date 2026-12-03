@@ -4,7 +4,7 @@ export interface Room {
   max: number;
 }
 
-export type BookingStatus = 'Pending' | 'Confirmed' | 'Checked-in' | 'Checked-out';
+export type BookingStatus = 'Pending' | 'Confirmed' | 'Checked-in' | 'Checked-out' | 'Clean';
 export type DepositState = 'Paid' | 'Not paid' | '';
 
 export interface Booking {
