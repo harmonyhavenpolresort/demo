@@ -59,26 +59,26 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   }, [year, month, today]);
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-3 py-3 sm:px-6 sm:py-5">
+    <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 py-2.5 sm:px-6 sm:py-4 [@media(max-height:520px)]:py-1.5">
       {/* Simple Month Navigation Bar matching Apps Script */}
-      <div className="mb-2.5 flex items-center gap-2">
+      <div className="mb-2 flex shrink-0 items-center gap-2 [@media(max-height:520px)]:mb-1">
         <button
           type="button"
           onClick={() => onShiftMonth(-1)}
-          className="flex h-[48px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C]"
+          className="flex h-[46px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C] [@media(max-height:520px)]:h-[36px] [@media(max-height:520px)]:min-w-[44px]"
           aria-label={t.prevMonthAria}
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
 
-        <h2 className="font-display flex-1 text-center text-xl font-bold text-[#3A3A3A] sm:text-2xl">
+        <h2 className="font-display flex-1 text-center text-xl font-bold text-[#3A3A3A] sm:text-2xl [@media(max-height:520px)]:text-base">
           {MONTHS[month - 1]} {year}
         </h2>
 
         <button
           type="button"
           onClick={() => onShiftMonth(1)}
-          className="flex h-[48px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C]"
+          className="flex h-[46px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C] [@media(max-height:520px)]:h-[36px] [@media(max-height:520px)]:min-w-[44px]"
           aria-label={t.nextMonthAria}
         >
           <ChevronRight className="h-5 w-5" />
@@ -87,14 +87,14 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
         <button
           type="button"
           onClick={onGoToday}
-          className="h-[48px] min-w-[72px] rounded-xl border-2 border-[#3A3A3A] bg-white px-3 text-sm font-bold text-[#3A3A3A] transition-colors hover:bg-[#ECEAE5] whitespace-nowrap shrink-0"
+          className="h-[46px] min-w-[72px] shrink-0 rounded-xl border-2 border-[#3A3A3A] bg-white px-3 text-sm font-bold text-[#3A3A3A] transition-colors hover:bg-[#ECEAE5] whitespace-nowrap [@media(max-height:520px)]:h-[36px] [@media(max-height:520px)]:min-w-[60px] [@media(max-height:520px)]:text-xs"
         >
           {t.todayBtn}
         </button>
       </div>
 
       {/* Exact Legend matching Apps Script */}
-      <div className="mb-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-[#58585C]">
+      <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-[#58585C] [@media(max-height:520px)]:mb-1 [@media(max-height:520px)]:gap-x-2.5 [@media(max-height:520px)]:text-[11px]">
         {isStaff && showDeposit ? (
           <>
             <span className="inline-flex items-center gap-1.5">
@@ -166,12 +166,12 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
       ) : (
         <div
           ref={scrollContainerRef}
-          className="overflow-auto rounded-xl bg-white shadow-sm ring-1 ring-[#DAD8D3]"
+          className="min-h-0 overflow-auto overscroll-contain rounded-xl bg-white shadow-sm ring-1 ring-[#DAD8D3]"
         >
           <table className="w-max min-w-full border-separate border-spacing-0 text-center">
             <thead>
               <tr>
-                <th className="font-display sticky top-0 left-0 z-20 min-w-[78px] border-r-2 border-b border-[#C9C6BF] bg-[#3A3A3A] px-2 py-2 text-sm font-normal tracking-widest text-white">
+                <th className="font-display sticky top-0 left-0 z-30 min-w-[78px] border-r-2 border-b border-[#C9C6BF] bg-[#3A3A3A] px-2 py-2 text-sm font-normal tracking-widest text-white [@media(max-height:520px)]:py-1">
                   {t.colRoom}
                 </th>
                 {daysArray.map((d) => {
@@ -182,7 +182,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                   return (
                     <th
                       key={d}
-                      className={`sticky top-0 z-10 min-w-[56px] border-r border-b border-[#DAD8D3] py-1.5 text-[13px] leading-tight text-white ${
+                      className={`sticky top-0 z-20 min-w-[56px] border-r border-b border-[#DAD8D3] py-1.5 text-[13px] leading-tight text-white [@media(max-height:520px)]:py-1 ${
                         isToday
                           ? 'bg-[#B08D57] font-bold'
                           : isWeekend
@@ -252,7 +252,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         key={`${room.no}-${day}`}
                         colSpan={span}
                         onClick={() => onSelectBooking(b)}
-                        className={`h-[50px] cursor-pointer border-r border-r-[#DAD8D3] ${cellBottomBorderClass} px-2 text-center text-[13px] font-bold text-white shadow-[inset_2px_0_0_#fff] transition-opacity hover:opacity-90 ${bgClass}`}
+                        className={`h-[50px] cursor-pointer border-r border-r-[#DAD8D3] ${cellBottomBorderClass} px-2 text-center text-[13px] font-bold text-white shadow-[inset_2px_0_0_#fff] transition-opacity hover:opacity-90 [@media(max-height:520px)]:h-[40px] ${bgClass}`}
                         title={`${b.name} (${b.status})`}
                       >
                         <div className="flex items-center justify-center gap-1 truncate">
@@ -289,7 +289,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         key={`${room.no}-${day}`}
                         onClick={isStaff ? () => onQuickBook(room.no, dateIso) : undefined}
                         aria-label={isStaff ? `Book room ${room.no} on ${dateIso}` : undefined}
-                        className={`h-[50px] border-r border-r-[#DAD8D3] ${cellBottomBorderClass} bg-[#E6EBE1] ${
+                        className={`h-[50px] border-r border-r-[#DAD8D3] ${cellBottomBorderClass} bg-[#E6EBE1] [@media(max-height:520px)]:h-[40px] ${
                           isStaff ? 'cursor-pointer active:bg-[#CFDAC8] hover:bg-[#DCE4D5]' : ''
                         }`}
                       />,
@@ -313,7 +313,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
             </tbody>
             <tfoot>
               <tr>
-                <th className="sticky left-0 z-10 h-[36px] border-r-2 border-[#C9C6BF] bg-[#FAF9F7] px-2 text-xs font-bold text-[#3A3A3A]">
+                <th className="sticky bottom-0 left-0 z-30 h-[36px] border-t-2 border-r-2 border-[#C9C6BF] bg-[#FAF9F7] px-2 text-xs font-bold text-[#3A3A3A] [@media(max-height:520px)]:h-[30px]">
                   {t.rowVacant}
                 </th>
                 {daysArray.map((d) => {
@@ -322,7 +322,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                   return (
                     <td
                       key={`vacant-${d}`}
-                      className="font-mono-tabular h-[36px] border-r border-[#DAD8D3] bg-[#FAF9F7] text-[13px] font-bold text-[#3A3A3A]"
+                      className="font-mono-tabular sticky bottom-0 z-20 h-[36px] border-t-2 border-r border-t-[#C9C6BF] border-r-[#DAD8D3] bg-[#FAF9F7] text-[13px] font-bold text-[#3A3A3A] [@media(max-height:520px)]:h-[30px]"
                     >
                       {vacantCount}
                     </td>

@@ -66,6 +66,7 @@ export default function App() {
   const [prefillRoom, setPrefillRoom] = useState<{roomNo: string; dateIso: string} | null>(null);
 
   const isStaff = session?.role === 'staff';
+  const isCalendarViewport = !booting && Boolean(session) && activeView === 'calendar';
 
   const reloadLocalCache = useCallback(async () => {
     const [meta, localBookings, localQueue] = await Promise.all([
@@ -384,10 +385,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F2F1EE] pb-20 text-[#2B2B2B] md:pb-8">
+    <div
+      className={
+        isCalendarViewport
+          ? 'flex h-dvh flex-col overflow-hidden bg-[#F2F1EE] text-[#2B2B2B]'
+          : 'min-h-screen bg-[#F2F1EE] pb-20 text-[#2B2B2B] md:pb-8'
+      }
+    >
       {/* Harmony Haven Header matching Apps Script (#3A3A3A + #B08D57 gold bottom line) */}
-      <header className="pt-safe sticky top-0 z-30 border-b-[3px] border-[#B08D57] bg-[#3A3A3A] text-white">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:flex-nowrap sm:gap-4 sm:px-6">
+      <header className="pt-safe sticky top-0 z-30 shrink-0 border-b-[3px] border-[#B08D57] bg-[#3A3A3A] text-white">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:flex-nowrap sm:gap-4 sm:px-6 [@media(max-height:520px)]:py-1.5">
           <button
             type="button"
             onClick={() => setActiveView(session ? 'calendar' : 'login')}
@@ -498,7 +505,7 @@ export default function App() {
 
       {/* Quiet automatic status bar only when offline or uploading */}
       {(!isOnline || pendingCount > 0 || autoNotice) && (
-        <div className="border-b border-[#DAD8D3] bg-[#F7F1E6] px-4 py-2 text-xs font-medium text-[#58585C]">
+        <div className="shrink-0 border-b border-[#DAD8D3] bg-[#F7F1E6] px-4 py-2 text-xs font-medium text-[#58585C]">
           <div className="mx-auto flex max-w-[1440px] items-center gap-2">
             {!isOnline ? (
               <>
@@ -516,7 +523,7 @@ export default function App() {
 
       {/* Conflict / rejection alert when an offline change cannot upload (e.g. room booked online by another staff) */}
       {syncWarnings.length > 0 && (
-        <div className="border-b border-[#E5B8B5] bg-[#FCEBE9] px-4 py-2.5 text-xs text-[#7A2018]">
+        <div className="shrink-0 border-b border-[#E5B8B5] bg-[#FCEBE9] px-4 py-2.5 text-xs text-[#7A2018]">
           <div className="mx-auto flex max-w-[1440px] items-start justify-between gap-3">
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B3261E]" aria-hidden="true" />
@@ -542,7 +549,7 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main>
+      <main className={isCalendarViewport ? 'flex min-h-0 flex-1 flex-col' : ''}>
         {booting ? (
           <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-[#6F6A60]">
             {t.loadingApp}
@@ -606,19 +613,21 @@ export default function App() {
       {/* Simple 2-Tab Mobile Bottom Bar matching Apps Script */}
       {session && (
         <nav
-          className="fixed right-0 bottom-0 left-0 z-40 flex border-t-2 border-[#DAD8D3] bg-white md:hidden pb-safe"
+          className={`${
+            isCalendarViewport ? 'shrink-0' : 'fixed right-0 bottom-0 left-0 z-40'
+          } flex border-t-2 border-[#DAD8D3] bg-white md:hidden pb-safe`}
           aria-label="Mobile navigation"
         >
           <button
             type="button"
             onClick={() => setActiveView('calendar')}
-            className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold ${
+            className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-xs ${
               activeView === 'calendar'
                 ? 'border-[#B08D57] bg-[#F2F1EE] text-[#3A3A3A]'
                 : 'border-transparent bg-white text-[#8A8A8A]'
             }`}
           >
-            <CalendarDays className="mb-0.5 h-5 w-5" aria-hidden="true" />
+            <CalendarDays className="mb-0.5 h-5 w-5 [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-4" aria-hidden="true" />
             <span>{t.navCalendar}</span>
           </button>
 
@@ -630,13 +639,13 @@ export default function App() {
                 setPrefillRoom(null);
                 setActiveView('form');
               }}
-              className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold ${
+              className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-xs ${
                 activeView === 'form'
                   ? 'border-[#B08D57] bg-[#F2F1EE] text-[#3A3A3A]'
                   : 'border-transparent bg-white text-[#8A8A8A]'
               }`}
             >
-              <PlusCircle className="mb-0.5 h-5 w-5" aria-hidden="true" />
+              <PlusCircle className="mb-0.5 h-5 w-5 [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-4" aria-hidden="true" />
               <span>{t.navNewBooking}</span>
             </button>
           )}
