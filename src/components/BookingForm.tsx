@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AlertTriangle, Calendar, Check, Plus, Trash2, X} from 'lucide-react';
+import {AlertTriangle, Calendar, Check, Minus, Plus, Trash2, X} from 'lucide-react';
 import {fetchAvailableRoomsWithCache, submitAddBooking, submitUpdateBooking} from '../lib/appscriptClient';
 import {
   addDaysIso,
@@ -11,6 +11,7 @@ import {
 } from '../lib/dateUtils';
 import {translateStatus, useLanguage} from '../lib/i18n';
 import type {Booking, BookingFormPayload, BookingStatus, Room} from '../types/booking';
+import {DatePickerModal} from './DatePickerModal';
 
 const LOGO_SRC = `${import.meta.env.BASE_URL}assets/aistudio/381344399_1540358480125451_7537977875854717562_n_f34288cd.jpg`;
 
@@ -59,9 +60,8 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   const [blocks, setBlocks] = useState<RoomBlockState[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{text: string; tone: 'error' | 'ok' | 'info'} | null>(null);
+  const [datePickerMode, setDatePickerMode] = useState<'in' | 'out' | null>(null);
 
-  const checkInPickerRef = useRef<HTMLInputElement>(null);
-  const checkOutPickerRef = useRef<HTMLInputElement>(null);
   const seqRef = useRef<number[]>([]);
 
   const ciIso = parseDmyToIso(checkInDmy);
@@ -189,16 +189,26 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     }
   };
 
-  const handlePickerChange = (which: 'in' | 'out', iso: string) => {
-    if (!iso) return;
-    if (which === 'in') {
-      setCheckInDmy(isoToDmy(iso));
-      if (!coIso || coIso <= iso) {
-        setCheckOutDmy(isoToDmy(addDaysIso(iso, 1)));
-      }
-    } else {
-      setCheckOutDmy(isoToDmy(iso));
+  const handleDateBlur = (which: 'in' | 'out') => {
+    if (which === 'in' && ciIso) {
+      setCheckInDmy(isoToDmy(ciIso));
+    } else if (which === 'out' && coIso) {
+      setCheckOutDmy(isoToDmy(coIso));
     }
+  };
+
+  const handleApplyPickedDates = (nextCiIso: string, nextCoIso: string) => {
+    if (nextCiIso === ciIso && nextCoIso === coIso) return;
+    setCheckInDmy(isoToDmy(nextCiIso));
+    setCheckOutDmy(isoToDmy(nextCoIso));
+    setBlocks((prev) => prev.map((b) => ({...b, loaded: false})));
+  };
+
+  const handleAdjustNights = (delta: number) => {
+    if (!ciIso) return;
+    const currentNights = nights > 0 ? nights : 1;
+    const nextNights = Math.max(1, currentNights + delta);
+    setCheckOutDmy(isoToDmy(addDaysIso(ciIso, nextNights)));
     setBlocks((prev) => prev.map((b) => ({...b, loaded: false})));
   };
 
@@ -375,25 +385,18 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   maxLength={10}
                   value={checkInDmy}
                   onChange={(e) => handleDateTextChange('in', e.target.value)}
+                  onBlur={() => handleDateBlur('in')}
                   placeholder="DD/MM/YYYY"
                   className="font-mono-tabular min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white pr-12 pl-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none sm:text-base"
                 />
                 <button
                   type="button"
-                  onClick={() => checkInPickerRef.current?.showPicker?.() || checkInPickerRef.current?.click()}
-                  className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA]"
+                  onClick={() => setDatePickerMode('in')}
+                  className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA] active:bg-[#DFDDD7]"
                   aria-label={t.checkInLabel}
                 >
                   <Calendar className="h-4 w-4" />
                 </button>
-                <input
-                  ref={checkInPickerRef}
-                  type="date"
-                  value={ciIso}
-                  onChange={(e) => handlePickerChange('in', e.target.value)}
-                  className="sr-only"
-                  tabIndex={-1}
-                />
               </div>
             </div>
 
@@ -409,36 +412,46 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   maxLength={10}
                   value={checkOutDmy}
                   onChange={(e) => handleDateTextChange('out', e.target.value)}
+                  onBlur={() => handleDateBlur('out')}
                   placeholder="DD/MM/YYYY"
                   className="font-mono-tabular min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white pr-12 pl-3 text-sm text-[#222222] focus:border-[#B08D57] focus:outline-none sm:text-base"
                 />
                 <button
                   type="button"
-                  onClick={() => checkOutPickerRef.current?.showPicker?.() || checkOutPickerRef.current?.click()}
-                  className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA]"
+                  onClick={() => setDatePickerMode('out')}
+                  className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#3A3A3A] hover:bg-[#E4E1DA] active:bg-[#DFDDD7]"
                   aria-label={t.checkOutLabel}
                 >
                   <Calendar className="h-4 w-4" />
                 </button>
-                <input
-                  ref={checkOutPickerRef}
-                  type="date"
-                  value={coIso}
-                  onChange={(e) => handlePickerChange('out', e.target.value)}
-                  className="sr-only"
-                  tabIndex={-1}
-                />
               </div>
             </div>
           </div>
 
           {ciIso && coIso && (
             <div
-              className={`rounded-lg py-2 text-center text-sm font-bold ${
+              className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-sm font-bold ${
                 nights > 0 ? 'bg-[#F7F1E6] text-[#3A3A3A]' : 'bg-[#FCEBE9] text-[#B3261E]'
               }`}
             >
-              {nights > 0 ? t.nightsLabel(nights) : t.checkOutAfterCheckIn}
+              <button
+                type="button"
+                disabled={nights <= 1}
+                onClick={() => handleAdjustNights(-1)}
+                className="flex h-8 w-8 items-center justify-center rounded-md bg-white text-[#3A3A3A] shadow-2xs hover:bg-[#ECEAE5] disabled:opacity-35"
+                aria-label={t.decreaseNightsAria}
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <span>{nights > 0 ? t.nightsLabel(nights) : t.checkOutAfterCheckIn}</span>
+              <button
+                type="button"
+                onClick={() => handleAdjustNights(1)}
+                className="flex h-8 w-8 items-center justify-center rounded-md bg-white text-[#3A3A3A] shadow-2xs hover:bg-[#ECEAE5]"
+                aria-label={t.increaseNightsAria}
+              >
+                <Plus className="h-4 w-4" />
+              </button>
             </div>
           )}
 
@@ -710,6 +723,15 @@ export const BookingForm: React.FC<BookingFormProps> = ({
           )}
         </div>
       </form>
+
+      <DatePickerModal
+        open={datePickerMode !== null}
+        initialMode={datePickerMode ?? 'in'}
+        checkInIso={ciIso}
+        checkOutIso={coIso}
+        onChangeDates={handleApplyPickedDates}
+        onClose={() => setDatePickerMode(null)}
+      />
     </div>
   );
 };

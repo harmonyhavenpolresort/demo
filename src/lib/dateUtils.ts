@@ -47,7 +47,7 @@ export function isoToDmy(iso: string): string {
 }
 
 export function parseDmyToIso(dmy: string): string {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dmy || '').trim());
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(dmy || '').trim());
   if (!m) return '';
   const d = Number(m[1]);
   const mo = Number(m[2]);
@@ -60,10 +60,27 @@ export function parseDmyToIso(dmy: string): string {
 }
 
 export function formatTypedDmy(value: string): string {
-  const digits = String(value).replace(/\D/g, '').slice(0, 8);
-  if (digits.length > 4) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-  if (digits.length > 2) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return digits;
+  const cleaned = String(value).replace(/[^\d/]/g, '');
+  if (!cleaned.includes('/')) {
+    const digits = cleaned.slice(0, 8);
+    if (digits.length > 4) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    if (digits.length > 2) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    return digits;
+  }
+
+  const parts = cleaned.split('/');
+  const d = (parts[0] || '').slice(0, 2);
+  if (parts.length === 2) {
+    const rest = parts[1] || '';
+    if (rest.length > 2) {
+      return `${d}/${rest.slice(0, 2)}/${rest.slice(2, 6)}`;
+    }
+    return `${d}/${rest}`;
+  }
+
+  const m = (parts[1] || '').slice(0, 2);
+  const y = parts.slice(2).join('').slice(0, 4);
+  return `${d}/${m}/${y}`;
 }
 
 export function formatMmk(amount: string | number): string {
