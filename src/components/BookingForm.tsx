@@ -214,8 +214,23 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
   const handleDepositChange = (next: 'Paid' | 'Not paid') => {
     setDeposit(next);
+    if (next === 'Not paid') {
+      setDepositAmount('');
+    }
     if (status === 'Pending' || status === 'Confirmed') {
       setStatus(next === 'Paid' ? 'Confirmed' : 'Pending');
+    }
+  };
+
+  const handleDepositAmountChange = (rawValue: string) => {
+    setDepositAmount(rawValue);
+    const trimmed = rawValue.trim();
+    const numeric = Number(trimmed);
+    const hasPositiveAmount = trimmed !== '' && !Number.isNaN(numeric) && numeric > 0;
+    const nextDeposit: 'Paid' | 'Not paid' = hasPositiveAmount ? 'Paid' : 'Not paid';
+    setDeposit(nextDeposit);
+    if (status === 'Pending' || status === 'Confirmed') {
+      setStatus(nextDeposit === 'Paid' ? 'Confirmed' : 'Pending');
     }
   };
 
@@ -645,7 +660,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 inputMode="numeric"
                 min={0}
                 value={depositAmount}
-                onChange={(e) => setDepositAmount(e.target.value)}
+                onChange={(e) => handleDepositAmountChange(e.target.value)}
                 placeholder={t.depositAmountPlaceholder}
                 className="font-mono-tabular mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3.5 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
               />
