@@ -95,7 +95,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
 
       {/* Exact Legend matching Apps Script */}
       <div className="mb-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-[#58585C]">
-        {showDeposit ? (
+        {isStaff && showDeposit ? (
           <>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B5483C]" />
@@ -117,15 +117,15 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#6F6A60]" />
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#2F6690]" />
               <span>{t.legendBooked}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#2F6690]" />
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#4C7A56]" />
               <span>{t.legendCheckedIn}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#A9A59B]" />
+              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B5483C]" />
               <span>{t.legendCheckedOut}</span>
             </span>
           </>
@@ -207,14 +207,21 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     }
 
                     const isPaid = b.deposit === 'Paid';
-                    let bgClass = 'bg-[#6F6A60]';
-                    if (showDeposit) {
+                    const useDepositPalette = isStaff && showDeposit;
+                    let bgClass = 'bg-[#2F6690]';
+                    if (useDepositPalette) {
                       bgClass = isPaid ? 'bg-[#4C7A56]' : 'bg-[#B5483C]';
-                    }
-                    if (b.status === 'Checked-in') {
-                      bgClass = 'bg-[#2F6690]';
-                    } else if (b.status === 'Checked-out') {
-                      bgClass = 'bg-[#A9A59B]';
+                      if (b.status === 'Checked-in') {
+                        bgClass = 'bg-[#2F6690]';
+                      } else if (b.status === 'Checked-out') {
+                        bgClass = 'bg-[#A9A59B]';
+                      }
+                    } else {
+                      if (b.status === 'Checked-in') {
+                        bgClass = 'bg-[#4C7A56]';
+                      } else if (b.status === 'Checked-out') {
+                        bgClass = 'bg-[#B5483C]';
+                      }
                     }
 
                     cells.push(
@@ -232,7 +239,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                           {b.status === 'Checked-out' && (
                             <DoorOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           )}
-                          {showDeposit && (
+                          {useDepositPalette && (
                             isPaid ? (
                               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             ) : (

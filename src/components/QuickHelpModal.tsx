@@ -16,12 +16,11 @@ import {useLanguage} from '../lib/i18n';
 interface QuickHelpModalProps {
   open: boolean;
   isStaff: boolean;
-  showDeposit: boolean;
   onClose: () => void;
 }
 
 const STAFF_ICONS = [CalendarDays, Calendar, Lock, WifiOff, AlertTriangle];
-const VIEWER_ICONS = [CalendarDays, Eye, WifiOff];
+const VIEWER_ICONS = [CalendarDays, Eye, Lock, WifiOff];
 
 function renderTextWithCloudIcon(text: string): React.ReactNode {
   if (!text.includes('[cloud]')) return text;
@@ -46,7 +45,6 @@ function renderTextWithCloudIcon(text: string): React.ReactNode {
 export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({
   open,
   isStaff,
-  showDeposit,
   onClose,
 }) => {
   const {lang, setLang, t} = useLanguage();
@@ -72,8 +70,7 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({
     ? t.helpItems
     : t.viewerHelpItems.map((item, idx) => ({
         ...item,
-        swatches:
-          idx === 0 ? (showDeposit ? t.helpItems[0].swatches : t.viewerSwatchesBasic) : [],
+        swatches: idx === 0 ? t.viewerSwatchesBasic : [],
       }));
 
   const icons = isStaff ? STAFF_ICONS : VIEWER_ICONS;

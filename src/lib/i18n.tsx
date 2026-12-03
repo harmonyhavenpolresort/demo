@@ -277,31 +277,43 @@ export const TRANSLATIONS = {
     ],
     viewerHelpSubtitle: 'Simple guide for viewing rooms & schedule',
     viewerSwatchesBasic: [
-      {colorClass: 'bg-[#6F6A60]', label: 'Dark gray – Booked'},
-      {colorClass: 'bg-[#2F6690]', label: 'Blue – Checked in'},
-      {colorClass: 'bg-[#A9A59B]', label: 'Light gray – Checked out'},
+      {colorClass: 'bg-[#2F6690]', label: 'Blue – Booked'},
+      {colorClass: 'bg-[#4C7A56]', label: 'Green – Checked in'},
+      {colorClass: 'bg-[#B5483C]', label: 'Red – Checked out'},
       {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'Light green – Room available'},
     ],
     viewerHelpItems: [
       {
         title: '1. Calendar colors',
         tone: 'default' as const,
-        lines: ['Tap any guest name to see dates, phone number, special request, and room status.'],
+        lines: [
+          'Tap any guest name to see check-in/out dates, special requests, and room status.',
+        ],
       },
       {
         title: '2. What can I do here?',
         tone: 'default' as const,
         lines: [
-          'View only: You can check room schedules, swipe across dates, switch months, and tap Today.',
-          'Limited access: You cannot add, edit, or cancel bookings. Ask reception staff if anything needs to be changed.',
+          'View only: Check which rooms are occupied, checking in today, or checking out for cleaning.',
+          'Only reception staff can add, edit, or cancel bookings.',
         ],
       },
       {
-        title: '3. Internet & updates',
+        title: '3. Get ready while you have internet (important)',
         tone: 'important' as const,
         lines: [
-          'Internet is needed to log in with the 6-digit code.',
-          'Open the app while online to refresh and see the newest room changes.',
+          'Log in with the 6-digit code while you have internet.',
+          'Do not tap Log out so the saved room schedule stays on your phone.',
+          "Open next month's calendar once while online so upcoming rooms are saved too.",
+        ],
+      },
+      {
+        title: '4. If there is no internet',
+        tone: 'default' as const,
+        lines: [
+          'You can still view all saved room schedules and special requests offline.',
+          "New bookings added by reception won't appear until internet comes back.",
+          'When internet returns, open the app once to refresh and see the newest room updates.',
         ],
       },
     ],
@@ -538,8 +550,8 @@ export const TRANSLATIONS = {
         tone: 'important' as const,
         swatches: [],
         lines: [
-          'အင်တာနက်ရှိတုန်း Login ဝင်ထားပါ။',
-          '"Remember me" ကို အမှန်ခြစ်ပါ။ Log out မလုပ်ပါနဲ့။',
+          'အင်တာနက်ရှိတုန်း အကောင့်ဝင်ထားပါ။',
+          '"ဤဖုန်းတွင် အကောင့်မှတ်ထားမည်" ကို အမှန်ခြစ်ပါ။ "ထွက်မည်" မနှိပ်ပါနဲ့။',
           'နောက်လ ပြက္ခဒိန်ကိုလည်း တစ်ခါ ဖွင့်ထားပါ။',
           'ဒီလိုလုပ်ထားရင် အင်တာနက် ၂-၃ နာရီ ဒါမှမဟုတ် ၁ ရက် ပြတ်သွားလည်း ဆက်သုံးလို့ရပါတယ်။',
         ],
@@ -550,8 +562,8 @@ export const TRANSLATIONS = {
         swatches: [],
         lines: [
           'စိတ်မပူပါနဲ့။ ဘိုကင်၊ ရက်ပြောင်း၊ Check-in/out၊ ဖျက်သိမ်းမှု အားလုံး လုပ်လို့ရပါတယ်။ အင်တာနက်ပြန်ရရင် Google Sheet ထဲ အလိုအလျောက် တင်ပေးပါမယ်။',
-          'iPhone / Web: အက်ပ်ကို ပိတ်ထားရင် Google Sheet ထဲ မတက်ပါဘူး။ အင်တာနက်ပြန်ရတဲ့အခါ အက်ပ်ကို တစ်ခါ ပြန်ဖွင့်ပေးမှ ဘိုကင်တွေ တက်ပါမယ်။',
-          'Android APK: အက်ပ်ကို ပိတ်ထားလည်း အင်တာနက်ပြန်ရတာနဲ့ အလိုအလျောက် တင်ပေးပါတယ်။',
+          'iPhone / ဝက်ဘ်ဘရောက်ဇာ: ပိတ်ထားရင် Google Sheet ထဲ မတက်ပါဘူး။ အင်တာနက်ပြန်ရတဲ့အခါ ဖုန်းအက်ပ် / ဝက်ဘ်ကို တစ်ခါ ပြန်ဖွင့်ပေးမှ ဘိုကင်တွေ တက်ပါမယ်။',
+          'Android ဖုန်းအက်ပ်: ပိတ်ထားလည်း အင်တာနက်ပြန်ရတာနဲ့ အလိုအလျောက် တင်ပေးပါတယ်။',
         ],
       },
       {
@@ -559,39 +571,51 @@ export const TRANSLATIONS = {
         tone: 'alert' as const,
         swatches: [],
         lines: [
-          'Save လုပ်ပြီးနောက် "တခြားဝန်ထမ်းက ဒီအခန်းကို အရင်ယူထားပြီးပါပြီ" လို့ ပေါ်လာရင် တခြားအခန်းကို ပြောင်းပေးပါ။',
-          '[cloud] ပုံ ရှိနေသေးရင် အက်ပ် / ဘရောက်ဇာ Data မဖျက်ပါနဲ့။',
-          '(ကုဒ် ၆ လုံး Viewer အကောင့်က ကြည့်ရုံပဲ ရပါတယ်။)',
+          'သိမ်းပြီးနောက် "တခြားဝန်ထမ်းက ဒီအခန်းကို အရင်ယူထားပြီးပါပြီ" လို့ ပေါ်လာရင် တခြားအခန်းကို ပြောင်းပေးပါ။',
+          '[cloud] ပုံ ရှိနေသေးရင် ဖုန်းအက်ပ် / ဝက်ဘ်ဘရောက်ဇာ မှတ်တမ်းဒေတာကို မဖျက်ပါနဲ့။',
+          '(ကုဒ် ၆ လုံး ကြည့်ရှုရန်သာ အကောင့်က ကြည့်ရုံပဲ ရပါတယ်။)',
         ],
       },
     ],
     viewerHelpSubtitle: 'အခန်းစာရင်းနှင့် အချိန်ဇယား ကြည့်ရန် အကျဉ်း',
     viewerSwatchesBasic: [
-      {colorClass: 'bg-[#6F6A60]', label: 'မီးခိုးရင့် – ဘိုကင်ရှိ'},
-      {colorClass: 'bg-[#2F6690]', label: 'အပြာ – Check-in ဝင်ပြီး'},
-      {colorClass: 'bg-[#A9A59B]', label: 'မီးခိုးနု – Check-out ထွက်ပြီး'},
+      {colorClass: 'bg-[#2F6690]', label: 'အပြာ – ဘိုကင်ရှိ'},
+      {colorClass: 'bg-[#4C7A56]', label: 'အစိမ်း – Check-in ဝင်ပြီး'},
+      {colorClass: 'bg-[#B5483C]', label: 'အနီ – Check-out ထွက်ပြီး'},
       {colorClass: 'border border-[#CFCBC2] bg-[#E6EBE1]', label: 'အစိမ်းနု – အခန်းလွတ်'},
     ],
     viewerHelpItems: [
       {
         title: '၁။ ပြက္ခဒိန်က အရောင်တွေ',
         tone: 'default' as const,
-        lines: ['ဧည့်သည်နာမည်ကို နှိပ်ရင် ရက်စွဲ၊ ဖုန်းနံပါတ်၊ အထူးတောင်းဆိုချက်နဲ့ အခန်းအခြေအနေကို ကြည့်လို့ရပါတယ်။'],
+        lines: [
+          'ဧည့်သည်နာမည်ကို နှိပ်ရင် Check-in/out ရက်စွဲ၊ အထူးတောင်းဆိုချက်နဲ့ အခန်းအခြေအနေကို ကြည့်လို့ရပါတယ်။',
+        ],
       },
       {
         title: '၂။ ဒီအကောင့်နဲ့ ဘာတွေလုပ်လို့ရလဲ',
         tone: 'default' as const,
         lines: [
-          'ကြည့်ရှုရန်သာ: အခန်းအချိန်ဇယားတွေ ကြည့်တာ၊ လပြောင်းတာနဲ့ "ယနေ့" ခလုတ်နှိပ်တာတွေ လုပ်လို့ရပါတယ်။',
-          'ကန့်သတ်ချက်: ဘိုကင်အသစ်ထည့်၊ ပြင်၊ ဖျက် လုပ်လို့မရပါဘူး။ ပြင်စရာရှိရင် ဧည့်ကြိုဝန်ထမ်းကို ပြောပေးပါ။',
+          'ကြည့်ရှုရန်သာ: ဘယ်အခန်းတွေ ဧည့်သည်ရှိလဲ၊ ဒီနေ့ ဘယ်အခန်းတွေ Check-in/out ရှိလဲဆိုတာ ကြည့်လို့ရပါတယ်။',
+          'ပြင်ဆင်ခွင့်မရှိပါ: ဘိုကင်အသစ်ထည့်၊ ပြင်၊ ဖျက်တာတွေကို ဧည့်ကြိုဝန်ထမ်းကပဲ လုပ်လို့ရပါတယ်။',
         ],
       },
       {
-        title: '၃။ အင်တာနက်နဲ့ အချက်အလက်အသစ်',
+        title: '၃။ အင်တာနက်ရှိတုန်း ကြိုပြင်ထားပါ (အရေးကြီး)',
         tone: 'important' as const,
         lines: [
-          'ကုဒ် ၆ လုံးနဲ့ Login ဝင်ဖို့ အင်တာနက် လိုပါတယ်။',
-          'နောက်ဆုံး ဘိုကင်အသစ်တွေ မြင်ရဖို့ အင်တာနက်ရှိတုန်း အက်ပ်ကို ဖွင့်ကြည့်ပေးပါ။',
+          'အင်တာနက်ရှိတုန်း ကုဒ် ၆ လုံးနဲ့ အကောင့်ဝင်ထားပါ။',
+          'သိမ်းထားတဲ့ အချိန်ဇယား မပျောက်စေဖို့ "ထွက်မည်" မနှိပ်ပါနဲ့။',
+          'နောက်လ ပြက္ခဒိန်ကိုလည်း တစ်ခါ ဖွင့်ထားရင် ရှေ့လအခန်းတွေပါ ဖုန်းထဲမှာ သိမ်းထားပေးပါမယ်။',
+        ],
+      },
+      {
+        title: '၄။ အင်တာနက် မရှိရင်',
+        tone: 'default' as const,
+        lines: [
+          'ဖုန်းထဲ သိမ်းထားပြီးသား အခန်းအချိန်ဇယားတွေနဲ့ အထူးတောင်းဆိုချက်တွေကို ဆက်ကြည့်လို့ရပါတယ်။',
+          'ဧည့်ကြိုက အသစ်ထည့်လိုက်တဲ့ ဘိုကင်တွေကိုတော့ အင်တာနက်ပြန်ရမှ မြင်ရပါမယ်။',
+          'အင်တာနက်ပြန်ရရင် ဖုန်းအက်ပ်ကို တစ်ခါ ဖွင့်လိုက်တာနဲ့ နောက်ဆုံးအခန်းစာရင်းအသစ်တွေ တက်လာပါမယ်။',
         ],
       },
     ],

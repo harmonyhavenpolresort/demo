@@ -672,7 +672,6 @@ export default function App() {
       <QuickHelpModal
         open={helpOpen}
         isStaff={Boolean(isStaff)}
-        showDeposit={showDeposit}
         onClose={() => setHelpOpen(false)}
       />
     </div>
