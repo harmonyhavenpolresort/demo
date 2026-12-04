@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AlertTriangle, Calendar, Check, Minus, Plus, Trash2, X} from 'lucide-react';
 import {fetchAvailableRoomsWithCache, submitAddBooking, submitUpdateBooking} from '../lib/appscriptClient';
+import {computeLocalAvailability} from '../lib/offlineDb';
 import {
   addDaysIso,
   formatTypedDmy,
@@ -125,39 +126,67 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     if (!checkIn || !checkOut || checkOut <= checkIn || !blockType) return;
     const callSeq = (seqRef.current[index] || 0) + 1;
     seqRef.current[index] = callSeq;
+    const excludeId = editingBooking?.id || '';
 
+    const applyAvailabilityToBlock = (
+      availRooms: Room[],
+      busyMap: Record<string, Array<{name: string; ci: string; co: string}>>,
+      preferExistingUserPick: boolean,
+    ) => {
+      setBlocks((prev) =>
+        prev.map((blk, i) => {
+          if (i !== index || seqRef.current[index] !== callSeq || blk.type !== blockType) return blk;
+          const selectedRoom = preferExistingUserPick
+            ? blk.want || blk.room || preselect
+            : preselect || blk.want || blk.room;
+          const stillAvail = selectedRoom ? availRooms.some((r) => r.no === selectedRoom) : false;
+          const takenElsewhere = new Set(
+            prev.filter((_, j) => j !== index).map((o) => o.room).filter(Boolean),
+          );
+          const firstUnchosenVacant = availRooms.find((r) => !takenElsewhere.has(r.no))?.no || '';
+          return {
+            ...blk,
+            avail: availRooms,
+            busy: busyMap,
+            loaded: true,
+            // Never silently switch to a different room if the requested room is occupied
+            room: selectedRoom ? (stillAvail ? selectedRoom : '') : firstUnchosenVacant,
+          };
+        }),
+      );
+    };
+
+    // 1. Show instant cached availability immediately from IndexedDB
+    try {
+      const local = await computeLocalAvailability(checkIn, checkOut, blockType, excludeId);
+      if (seqRef.current[index] !== callSeq) return;
+      applyAvailabilityToBlock(local.rooms, local.busy, false);
+    } catch {
+      // ignore local cache read failure and rely on network check
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return;
+    }
+
+    // 2. Verify live availability with Google Apps Script in the background
     const res = await fetchAvailableRoomsWithCache(
       token,
       checkIn,
       checkOut,
       blockType,
-      editingBooking?.id || '',
+      excludeId,
     );
 
+    if (seqRef.current[index] !== callSeq) return;
     if (res.expired) {
       onExpired();
       return;
     }
 
-    setBlocks((prev) =>
-      prev.map((blk, i) => {
-        if (i !== index || seqRef.current[index] !== callSeq || blk.type !== blockType) return blk;
-        const selectedRoom = preselect || blk.want || blk.room;
-        const stillAvail = selectedRoom ? res.rooms.some((r) => r.no === selectedRoom) : false;
-        const takenElsewhere = new Set(
-          prev.filter((_, j) => j !== index).map((o) => o.room).filter(Boolean),
-        );
-        const firstUnchosenVacant = res.rooms.find((r) => !takenElsewhere.has(r.no))?.no || '';
-        return {
-          ...blk,
-          avail: res.rooms,
-          busy: res.busy,
-          loaded: true,
-          // Never silently switch to a different room if the requested room is occupied
-          room: selectedRoom ? (stillAvail ? selectedRoom : '') : firstUnchosenVacant,
-        };
-      }),
-    );
+    if (!res.offlineFallback) {
+      applyAvailabilityToBlock(res.rooms, res.busy, true);
+    }
   };
 
   useEffect(() => {

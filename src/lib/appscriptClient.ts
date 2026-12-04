@@ -17,6 +17,7 @@ import {
   removeSyncItem,
   replaceMonthBookingsFromServer,
   saveWorkspaceMeta,
+  syncAndroidBridgeSnapshot,
 } from './offlineDb';
 
 export interface ScriptCallResult<T = Record<string, unknown>> {
@@ -55,7 +56,10 @@ function isAllowedAppsScriptUrl(rawUrl: string): boolean {
   }
 }
 
-const APPS_SCRIPT_TIMEOUT_MS = 8000;
+const APPS_SCRIPT_TIMEOUT_MS = 10000;
+const APPS_SCRIPT_MUTATION_TIMEOUT_MS = 15000;
+const APPS_SCRIPT_VERSION_TIMEOUT_MS = 4500;
+const APPS_SCRIPT_BATCH_TIMEOUT_MS = 20000;
 
 async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, timeoutMs = APPS_SCRIPT_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
@@ -70,6 +74,7 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, tim
 async function callAppsScriptDirect<T = Record<string, unknown>>(
   scriptUrl: string,
   body: Record<string, unknown>,
+  timeoutMs = APPS_SCRIPT_TIMEOUT_MS,
 ): Promise<ScriptCallResult<T>> {
   if (!isAllowedAppsScriptUrl(scriptUrl)) {
     return {
@@ -80,15 +85,19 @@ async function callAppsScriptDirect<T = Record<string, unknown>>(
 
   let response: Response;
   try {
-    response = await fetchWithTimeout(scriptUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: {
-        // text/plain keeps this a CORS simple request so Apps Script handles it cleanly without OPTIONS preflight
-        'Content-Type': 'text/plain;charset=utf-8',
+    response = await fetchWithTimeout(
+      scriptUrl,
+      {
+        method: 'POST',
+        redirect: 'follow',
+        headers: {
+          // text/plain keeps this a CORS simple request so Apps Script handles it cleanly without OPTIONS preflight
+          'Content-Type': 'text/plain;charset=utf-8',
+        },
+        body: JSON.stringify(body),
       },
-      body: JSON.stringify(body),
-    });
+      timeoutMs,
+    );
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === 'AbortError';
     return {
@@ -128,37 +137,42 @@ export async function callAppsScriptBridge<T = Record<string, unknown>>(
   token: string | null,
   payload: Record<string, unknown> = {},
   customUrl?: string,
+  timeoutMs = APPS_SCRIPT_TIMEOUT_MS,
 ): Promise<ScriptCallResult<T>> {
   const meta = await loadWorkspaceMeta();
   const url = customUrl || meta.scriptUrl || DEFAULT_APPS_SCRIPT_URL;
   const bodyPayload = {action, token, payload};
 
   if (useDirectAppsScript || isStaticHostingEnvironment()) {
-    return callAppsScriptDirect<T>(url, bodyPayload);
+    return callAppsScriptDirect<T>(url, bodyPayload, timeoutMs);
   }
 
   try {
-    const response = await fetchWithTimeout('/api/appscript', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({url, action, token, payload}),
-    });
+    const response = await fetchWithTimeout(
+      '/api/appscript',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url, action, token, payload}),
+      },
+      timeoutMs,
+    );
 
     if (response.status === 404 || response.status === 405) {
       useDirectAppsScript = true;
-      return callAppsScriptDirect<T>(url, bodyPayload);
+      return callAppsScriptDirect<T>(url, bodyPayload, timeoutMs);
     }
 
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
       useDirectAppsScript = true;
-      return callAppsScriptDirect<T>(url, bodyPayload);
+      return callAppsScriptDirect<T>(url, bodyPayload, timeoutMs);
     }
 
     return (await response.json()) as ScriptCallResult<T>;
   } catch {
     // If local/proxy route is unavailable or timed out, return networkError on abort or try direct fallback when online
-    return callAppsScriptDirect<T>(url, bodyPayload);
+    return callAppsScriptDirect<T>(url, bodyPayload, timeoutMs);
   }
 }
 
@@ -277,6 +291,41 @@ export async function fetchFormDataWithCache(token: string | null): Promise<{
   }
 }
 
+export async function fetchBookingsVersion(token: string | null): Promise<{
+  ok: boolean;
+  version?: string;
+  expired?: boolean;
+  unsupported?: boolean;
+  networkError?: boolean;
+}> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return {ok: false, networkError: true};
+  }
+
+  try {
+    const res = await callAppsScriptBridge('getVersion', token, {}, undefined, APPS_SCRIPT_VERSION_TIMEOUT_MS);
+    if (res.expired) {
+      return {ok: false, expired: true};
+    }
+    if (res.networkError || res.bridgeMissing) {
+      return {ok: false, networkError: true};
+    }
+    if (!res.ok) {
+      const msg = String(res.message || '').toLowerCase();
+      if (msg.includes('unknown action')) {
+        return {ok: false, unsupported: true};
+      }
+      return {ok: false};
+    }
+    return {
+      ok: true,
+      version: res.version !== undefined && res.version !== null ? String(res.version) : '0',
+    };
+  } catch {
+    return {ok: false, networkError: true};
+  }
+}
+
 export async function fetchBookingsWithCache(
   year: number,
   month: number,
@@ -289,6 +338,7 @@ export async function fetchBookingsWithCache(
   bookings: Booking[];
   showDeposit: boolean;
   canStatus: boolean;
+  version?: string;
   message?: string;
 }> {
   const meta = await loadWorkspaceMeta();
@@ -335,6 +385,7 @@ export async function fetchBookingsWithCache(
         bookings: merged,
         showDeposit,
         canStatus,
+        version: res.version !== undefined && res.version !== null ? String(res.version) : undefined,
       };
     }
     if (res.networkError) {
@@ -428,7 +479,7 @@ export async function submitAddBooking(
   }
 
   try {
-    const res = await callAppsScriptBridge('addBooking', token, {data});
+    const res = await callAppsScriptBridge('addBooking', token, {data}, undefined, APPS_SCRIPT_MUTATION_TIMEOUT_MS);
     if (res.expired) {
       await queueOfflineAddBooking(data);
       return {
@@ -479,7 +530,7 @@ export async function submitUpdateBooking(
   }
 
   try {
-    const res = await callAppsScriptBridge('updateBooking', token, {id, data});
+    const res = await callAppsScriptBridge('updateBooking', token, {id, data}, undefined, APPS_SCRIPT_MUTATION_TIMEOUT_MS);
     if (res.expired) {
       await queueOfflineUpdateBooking(id, data);
       return {ok: false, expired: true, queuedOffline: true, message: t.msgSessionExpiredQueue};
@@ -513,7 +564,13 @@ export async function submitRoomStatus(
   }
 
   try {
-    const res = await callAppsScriptBridge('setRoomStatus', token, {id, actionType});
+    const res = await callAppsScriptBridge(
+      'setRoomStatus',
+      token,
+      {id, actionType},
+      undefined,
+      APPS_SCRIPT_MUTATION_TIMEOUT_MS,
+    );
     if (res.expired) {
       await queueOfflineRoomStatus(id, actionType);
       return {ok: false, expired: true, queuedOffline: true, message: t.msgSessionExpiredQueue};
@@ -547,7 +604,7 @@ export async function submitCancelBooking(
   }
 
   try {
-    const res = await callAppsScriptBridge('cancelBooking', token, {id, whole});
+    const res = await callAppsScriptBridge('cancelBooking', token, {id, whole}, undefined, APPS_SCRIPT_MUTATION_TIMEOUT_MS);
     if (res.expired) {
       await queueOfflineCancelBooking(id, whole);
       return {ok: false, expired: true, queuedOffline: true, message: t.msgSessionExpiredQueue};
@@ -610,80 +667,190 @@ export async function syncPendingQueue(token: string | null): Promise<SyncRunSum
   let lastError: string | undefined;
   const rejectedItems: RejectedSyncItem[] = [...bgSummary.rejectedItems];
 
-  for (const item of queue) {
-    try {
-      const res = await callAppsScriptBridge(item.action, token, item.payload);
-
-      if (res.expired) {
-        return {
-          syncedCount,
-          failedCount,
-          remainingCount: queue.length - syncedCount - rejectedItems.length,
-          rejectedItems,
-          expired: true,
-          lastError: 'Session expired. Sign in again to resume syncing.',
-        };
+  const cleanupSyncedItem = async (item: SyncQueueItem, skipBridgePush = false) => {
+    await removeSyncItem(item.queueId, skipBridgePush);
+    if (item.tempId) {
+      const all = await getAllBookings();
+      const staleIds = all.filter((b) => b.id === item.tempId || b.id.startsWith(`${item.tempId}-`)).map((b) => b.id);
+      if (staleIds.length > 0) {
+        await deleteBookingsByIds(staleIds);
       }
+    }
+  };
 
-      if (res.bridgeMissing) {
-        return {
-          syncedCount,
-          failedCount,
-          remainingCount: queue.length - syncedCount - rejectedItems.length,
-          rejectedItems,
-          bridgeMissing: true,
-          lastError: res.message,
-        };
-      }
+  // Upload multiple queued items in one single batchSync request when supported by Apps Script
+  let batchFallbackNeeded = false;
+  try {
+    const batchRes = await callAppsScriptBridge(
+      'batchSync',
+      token,
+      {
+        items: queue.map((item) => ({
+          queueId: item.queueId,
+          action: item.action,
+          payload: item.payload,
+        })),
+      },
+      undefined,
+      APPS_SCRIPT_BATCH_TIMEOUT_MS,
+    );
 
-      if (res.networkError) {
-        return {
-          syncedCount,
-          failedCount,
-          remainingCount: queue.length - syncedCount - rejectedItems.length,
-          rejectedItems,
-          lastError: res.message,
-        };
-      }
-
-      if (res.ok) {
-        await removeSyncItem(item.queueId);
-        if (item.tempId) {
-          const all = await getAllBookings();
-          const staleIds = all.filter((b) => b.id === item.tempId || b.id.startsWith(`${item.tempId}-`)).map((b) => b.id);
-          if (staleIds.length > 0) {
-            await deleteBookingsByIds(staleIds);
-          }
-        }
-        syncedCount++;
-      } else {
-        failedCount++;
-        lastError = String(res.message || 'Server rejected change.');
-        rejectedItems.push({summary: item.summary, reason: lastError});
-        await removeSyncItem(item.queueId);
-        if (item.tempId) {
-          const all = await getAllBookings();
-          const staleIds = all.filter((b) => b.id === item.tempId || b.id.startsWith(`${item.tempId}-`)).map((b) => b.id);
-          if (staleIds.length > 0) {
-            await deleteBookingsByIds(staleIds);
-          }
-        }
-      }
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : 'Network error during sync.';
-      const updated: SyncQueueItem = {
-        ...item,
-        attempts: item.attempts + 1,
-        lastError,
-      };
-      await enqueueSyncItem(updated);
+    if (batchRes.expired) {
       return {
         syncedCount,
-        failedCount: failedCount + 1,
-        remainingCount: queue.length - syncedCount - rejectedItems.length,
+        failedCount,
+        remainingCount: queue.length,
+        rejectedItems,
+        expired: true,
+        lastError: 'Session expired. Sign in again to resume syncing.',
+      };
+    }
+
+    if (batchRes.bridgeMissing) {
+      return {
+        syncedCount,
+        failedCount,
+        remainingCount: queue.length,
+        rejectedItems,
+        bridgeMissing: true,
+        lastError: batchRes.message,
+      };
+    }
+
+    if (batchRes.networkError) {
+      return {
+        syncedCount,
+        failedCount,
+        remainingCount: queue.length,
+        rejectedItems,
+        lastError: batchRes.message,
+      };
+    }
+
+    if (batchRes.ok && Array.isArray(batchRes.results)) {
+      const resultList = batchRes.results as Array<{
+        queueId?: string;
+        ok?: boolean;
+        expired?: boolean;
+        message?: string;
+      }>;
+      const resultById = new Map(
+        resultList.filter((r) => typeof r.queueId === 'string').map((r) => [r.queueId as string, r]),
+      );
+
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        const r = resultById.get(item.queueId) ?? resultList[i];
+        if (!r) continue;
+
+        if (r.expired) {
+          await syncAndroidBridgeSnapshot();
+          const remainingNow = await getSyncQueue();
+          return {
+            syncedCount,
+            failedCount,
+            remainingCount: remainingNow.length,
+            rejectedItems,
+            expired: true,
+            lastError: 'Session expired. Sign in again to resume syncing.',
+          };
+        }
+
+        if (r.ok) {
+          await cleanupSyncedItem(item, true);
+          syncedCount++;
+        } else {
+          failedCount++;
+          lastError = String(r.message || 'Server rejected change.');
+          rejectedItems.push({summary: item.summary, reason: lastError});
+          await cleanupSyncedItem(item, true);
+        }
+      }
+
+      await syncAndroidBridgeSnapshot();
+      await saveWorkspaceMeta({lastSyncAt: Date.now(), demoMode: false});
+      const remainingAfterBatch = await getSyncQueue();
+      return {
+        syncedCount,
+        failedCount,
+        remainingCount: remainingAfterBatch.length,
         rejectedItems,
         lastError,
       };
+    }
+
+    const msg = String(batchRes.message || '').toLowerCase();
+    if (!batchRes.ok && (msg.includes('unknown action') || msg.includes('batchsync'))) {
+      batchFallbackNeeded = true;
+    } else if (!batchRes.ok) {
+      batchFallbackNeeded = true;
+    }
+  } catch {
+    batchFallbackNeeded = true;
+  }
+
+  if (batchFallbackNeeded) {
+    for (const item of queue) {
+      try {
+        const res = await callAppsScriptBridge(item.action, token, item.payload, undefined, APPS_SCRIPT_MUTATION_TIMEOUT_MS);
+
+        if (res.expired) {
+          return {
+            syncedCount,
+            failedCount,
+            remainingCount: queue.length - syncedCount - rejectedItems.length,
+            rejectedItems,
+            expired: true,
+            lastError: 'Session expired. Sign in again to resume syncing.',
+          };
+        }
+
+        if (res.bridgeMissing) {
+          return {
+            syncedCount,
+            failedCount,
+            remainingCount: queue.length - syncedCount - rejectedItems.length,
+            rejectedItems,
+            bridgeMissing: true,
+            lastError: res.message,
+          };
+        }
+
+        if (res.networkError) {
+          return {
+            syncedCount,
+            failedCount,
+            remainingCount: queue.length - syncedCount - rejectedItems.length,
+            rejectedItems,
+            lastError: res.message,
+          };
+        }
+
+        if (res.ok) {
+          await cleanupSyncedItem(item);
+          syncedCount++;
+        } else {
+          failedCount++;
+          lastError = String(res.message || 'Server rejected change.');
+          rejectedItems.push({summary: item.summary, reason: lastError});
+          await cleanupSyncedItem(item);
+        }
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : 'Network error during sync.';
+        const updated: SyncQueueItem = {
+          ...item,
+          attempts: item.attempts + 1,
+          lastError,
+        };
+        await enqueueSyncItem(updated);
+        return {
+          syncedCount,
+          failedCount: failedCount + 1,
+          remainingCount: queue.length - syncedCount - rejectedItems.length,
+          rejectedItems,
+          lastError,
+        };
+      }
     }
   }
 

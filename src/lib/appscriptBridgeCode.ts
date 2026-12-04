@@ -31,6 +31,10 @@ function doPost(e) {
       out = updateBooking(token, p.id, p.data);
     } else if (action === 'setRoomStatus') {
       out = setRoomStatus(token, p.id, p.actionType);
+    } else if (action === 'getVersion') {
+      out = getVersion(token);
+    } else if (action === 'batchSync') {
+      out = batchSync(token, p.items || []);
     } else if (action === 'cancelBooking') {
       out = cancelBooking(token, p.id, Boolean(p.whole));
     } else {

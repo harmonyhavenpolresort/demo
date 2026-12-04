@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AlertTriangle, CalendarDays, HelpCircle, PlusCircle, WifiOff, X} from 'lucide-react';
 import {AndroidUpdateBanner} from './components/AndroidUpdateBanner';
 import {BookingForm} from './components/BookingForm';
@@ -13,6 +13,7 @@ import {isAndroidApkRuntime} from './lib/androidSyncBridge';
 import {checkForAndroidApkUpdate, type AndroidApkUpdateInfo} from './lib/apkUpdate';
 import {
   callAppsScriptBridge,
+  fetchBookingsVersion,
   fetchBookingsWithCache,
   fetchFormDataWithCache,
   type RejectedSyncItem,
@@ -70,6 +71,10 @@ export default function App() {
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
   const [prefillRoom, setPrefillRoom] = useState<{roomNo: string; dateIso: string} | null>(null);
 
+  const lastSeenVersionRef = useRef<string | null>(null);
+  const syncInFlightRef = useRef(false);
+  const lastFallbackSyncAtRef = useRef(0);
+
   const isStaff = session?.role === 'staff';
   const isCalendarViewport = !booting && Boolean(session) && activeView === 'calendar';
   const apkUpdateKey = apkUpdate ? `${apkUpdate.versionCode}:${apkUpdate.commit}` : null;
@@ -119,13 +124,13 @@ export default function App() {
   }, []);
 
   const loadMonthData = useCallback(
-    async (targetYear: number, targetMonth: number, activeSession: SessionInfo | null) => {
-      if (!activeSession) return;
+    async (targetYear: number, targetMonth: number, activeSession: SessionInfo | null): Promise<boolean> => {
+      if (!activeSession) return false;
       const meta = await loadWorkspaceMeta();
       if (meta.demoMode) {
         const allLocal = await getAllBookings();
         setBookings(allLocal);
-        return;
+        return false;
       }
 
       let res = await fetchBookingsWithCache(targetYear, targetMonth, activeSession.token);
@@ -140,11 +145,15 @@ export default function App() {
         setSession(null);
         setActiveView('login');
         setLoginNotice(t.sessionExpired);
-        return;
+        return false;
       }
       setBookings(res.bookings);
       setShowDeposit(res.showDeposit);
       setCanStatus(res.canStatus);
+      if (res.ok && !res.offlineFallback && res.version !== undefined) {
+        lastSeenVersionRef.current = res.version;
+      }
+      return Boolean(res.ok && !res.offlineFallback);
     },
     [t.sessionExpired, trySilentRelogin],
   );
@@ -240,67 +249,109 @@ export default function App() {
   }, []);
 
   const runSilentAutoSync = useCallback(async () => {
-    if (!navigator.onLine || !session) return;
-    const meta = await loadWorkspaceMeta();
-    if (meta.demoMode) return;
+    if (!navigator.onLine || !session || syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    try {
+      const meta = await loadWorkspaceMeta();
+      if (meta.demoMode) return;
 
-    let activeSession = session;
-    const bgPre = await reconcileAndroidBackgroundSync();
-    if (bgPre.rejectedItems.length > 0) {
-      setSyncWarnings((prev) => [...prev, ...bgPre.rejectedItems]);
-    }
-    const freshSessionAfterBg = await loadSession();
-    if (freshSessionAfterBg && freshSessionAfterBg.token !== activeSession.token) {
-      activeSession = freshSessionAfterBg;
-      setSession(freshSessionAfterBg);
-    }
+      let activeSession = session;
+      const bgPre = await reconcileAndroidBackgroundSync();
+      if (bgPre.rejectedItems.length > 0) {
+        setSyncWarnings((prev) => [...prev, ...bgPre.rejectedItems]);
+      }
+      const freshSessionAfterBg = await loadSession();
+      if (freshSessionAfterBg && freshSessionAfterBg.token !== activeSession.token) {
+        activeSession = freshSessionAfterBg;
+        setSession(freshSessionAfterBg);
+      }
 
-    const pending = await getSyncQueue();
-    if (pending.length > 0) {
-      let summary = await syncPendingQueue(activeSession.token);
-      if (summary.expired) {
-        const refreshed = await trySilentRelogin(activeSession.role);
-        if (refreshed) {
-          activeSession = refreshed;
-          summary = await syncPendingQueue(refreshed.token);
+      const pending = await getSyncQueue();
+      if (pending.length > 0) {
+        let summary = await syncPendingQueue(activeSession.token);
+        if (summary.expired) {
+          const refreshed = await trySilentRelogin(activeSession.role);
+          if (refreshed) {
+            activeSession = refreshed;
+            summary = await syncPendingQueue(refreshed.token);
+          }
         }
-      }
-      await reloadLocalCache();
-      const totalSynced = bgPre.syncedCount + summary.syncedCount;
-      if (summary.rejectedItems.length > 0) {
-        setSyncWarnings((prev) => [...prev, ...summary.rejectedItems]);
-      }
-      if (totalSynced > 0 || summary.rejectedItems.length > 0 || bgPre.rejectedItems.length > 0) {
+        await reloadLocalCache();
+        const totalSynced = bgPre.syncedCount + summary.syncedCount;
+        if (summary.rejectedItems.length > 0) {
+          setSyncWarnings((prev) => [...prev, ...summary.rejectedItems]);
+        }
+        if (totalSynced > 0 || summary.rejectedItems.length > 0 || bgPre.rejectedItems.length > 0) {
+          await loadMonthData(year, month, activeSession);
+          if (totalSynced > 0) {
+            setAutoNotice(t.uploadedNotice(totalSynced));
+            setTimeout(() => setAutoNotice(null), 3500);
+          }
+          return;
+        }
+      } else if (bgPre.syncedCount > 0 || bgPre.rejectedItems.length > 0) {
+        await reloadLocalCache();
         await loadMonthData(year, month, activeSession);
-        if (totalSynced > 0) {
-          setAutoNotice(t.uploadedNotice(totalSynced));
+        if (bgPre.syncedCount > 0) {
+          setAutoNotice(t.uploadedNotice(bgPre.syncedCount));
           setTimeout(() => setAutoNotice(null), 3500);
         }
         return;
       }
-    } else if (bgPre.syncedCount > 0 || bgPre.rejectedItems.length > 0) {
-      await reloadLocalCache();
-      await loadMonthData(year, month, activeSession);
-      if (bgPre.syncedCount > 0) {
-        setAutoNotice(t.uploadedNotice(bgPre.syncedCount));
-        setTimeout(() => setAutoNotice(null), 3500);
-      }
-      return;
-    }
 
-    // Also auto-refresh latest calendar bookings silently from Apps Script
-    await loadMonthData(year, month, activeSession);
+      // Lightweight CacheService check (zero Sheet open unless bookings_ver changed)
+      let verRes = await fetchBookingsVersion(activeSession.token);
+      if (verRes.expired) {
+        const refreshed = await trySilentRelogin(activeSession.role);
+        if (refreshed) {
+          activeSession = refreshed;
+          verRes = await fetchBookingsVersion(refreshed.token);
+        }
+      }
+      if (verRes.expired) {
+        await saveSession(null);
+        setSession(null);
+        setActiveView('login');
+        setLoginNotice(t.sessionExpired);
+        return;
+      }
+      if (verRes.networkError) return;
+
+      if (verRes.unsupported) {
+        // Fallback for deployments before getVersion is added to Code.gs
+        const nowMs = Date.now();
+        if (nowMs - lastFallbackSyncAtRef.current >= 30000) {
+          lastFallbackSyncAtRef.current = nowMs;
+          await loadMonthData(year, month, activeSession);
+        }
+        return;
+      }
+
+      if (verRes.ok && verRes.version !== undefined) {
+        if (lastSeenVersionRef.current !== null && verRes.version === lastSeenVersionRef.current) {
+          return;
+        }
+        const loaded = await loadMonthData(year, month, activeSession);
+        if (loaded) {
+          lastSeenVersionRef.current = verRes.version;
+        }
+      }
+    } finally {
+      syncInFlightRef.current = false;
+    }
   }, [loadMonthData, month, reloadLocalCache, session, t, trySilentRelogin, year]);
 
-  // Auto-upload & auto-update whenever internet returns, app regains focus, or every 30s online
+  // Auto-upload & fast 4.5s live version check whenever online and app is visible
   useEffect(() => {
     if (!isOnline || !session) return;
 
     void runSilentAutoSync();
 
     const intervalId = window.setInterval(() => {
-      void runSilentAutoSync();
-    }, 30000);
+      if (document.visibilityState === 'visible') {
+        void runSilentAutoSync();
+      }
+    }, 4500);
 
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
@@ -354,6 +405,7 @@ export default function App() {
   }, [activeView, isOnline, session]);
 
   const handleLogout = async () => {
+    lastSeenVersionRef.current = null;
     await saveSession(null);
     await saveWorkspaceMeta({demoMode: false});
     setSession(null);
