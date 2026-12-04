@@ -316,7 +316,6 @@ export const TRANSLATIONS = {
         tone: 'default' as const,
         lines: [
           'Room status: When the guest arrives, tap Check in. When they leave, tap Check out. After the room is cleaned, tap Clean.',
-          'After 6:00 PM: If a guest has not arrived yet, tap their phone number on the booking and call to confirm.',
           'Special request: Please read the Special request carefully for every room.',
         ],
       },
@@ -640,7 +639,6 @@ export const TRANSLATIONS = {
         tone: 'default' as const,
         lines: [
           'အခန်းအခြေအနေ: ဧည့်သည်ရောက်လာရင် Check-in ဝင်မည် နှိပ်ပါ။ ထွက်သွားရင် Check-out ထွက်မည် ပြောင်းပါ။ အခန်းသန့်ရှင်းရေး ပြီးရင် သန့်ရှင်းရေးပြီးပြီ ပြောင်းပေးပါ။',
-          'ညနေ ၆ နာရီကျော်ရင်: ဧည့်သည် မရောက်သေးပါက ဘိုကင်ထဲက ဖုန်းနံပါတ်ကို နှိပ်ပြီး ဆက်သွယ်အတည်ပြုပေးပါ။',
           'အထူးတောင်းဆိုချက်: အခန်းတိုင်းအတွက် အထူးတောင်းဆိုချက်ကို သေချာဖတ်ပေးပါ။',
         ],
       },

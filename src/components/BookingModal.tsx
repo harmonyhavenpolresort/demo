@@ -129,19 +129,21 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <span className="block text-[13px] text-[#888888]">{t.modalTelephone}</span>
-            {booking.phone ? (
-              <a
-                href={`tel:${booking.phone}`}
-                className="font-mono-tabular inline-block font-semibold text-[#2F6690] underline decoration-[#2F6690]/40 underline-offset-2"
-              >
-                {booking.phone}
-              </a>
-            ) : (
-              <div className="font-mono-tabular">-</div>
-            )}
-          </div>
+          {isStaff && (
+            <div>
+              <span className="block text-[13px] text-[#888888]">{t.modalTelephone}</span>
+              {booking.phone ? (
+                <a
+                  href={`tel:${booking.phone}`}
+                  className="font-mono-tabular inline-block font-semibold text-[#2F6690] underline decoration-[#2F6690]/40 underline-offset-2"
+                >
+                  {booking.phone}
+                </a>
+              ) : (
+                <div className="font-mono-tabular">-</div>
+              )}
+            </div>
+          )}
 
           <div>
             <span className="block text-[13px] text-[#888888]">{t.modalSpecialRequest}</span>
