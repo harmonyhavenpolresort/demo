@@ -1,6 +1,6 @@
 {
   "versionCode": 2,
   "versionName": "1.1.0",
-  "notesEn": "Includes frozen calendar date rows, Pink Clean status, and update notifications.",
-  "notesMy": "ပြက္ခဒိန်ရက်စွဲထိန်းချုပ်မှု၊ ပန်းရောင် Clean အခြေအနေနှင့် အပ်ဒိတ်သတိပေးချက်များ ပါဝင်ပါသည်။"
+  "notesEn": "Includes booking check-in date lock, frozen calendar date rows, Pink Clean status, and update notifications.",
+  "notesMy": "Check-in ရက်စွဲထိန်းချုပ်မှု၊ ပြက္ခဒိန်ရက်စွဲထိန်းချုပ်မှု၊ ပန်းရောင် Clean အခြေအနေနှင့် အပ်ဒိတ်သတိပေးချက်များ ပါဝင်ပါသည်။"
 }

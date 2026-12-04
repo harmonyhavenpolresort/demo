@@ -288,6 +288,12 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       setMessage({text: t.checkOutAfterCheckIn, tone: 'error'});
       return;
     }
+    const today = todayIso();
+    const wasAlreadyCheckedIn = editingBooking?.status === 'Checked-in' && ciIso <= today;
+    if (status === 'Checked-in' && !wasAlreadyCheckedIn && (ciIso > today || today >= coIso)) {
+      setMessage({text: t.errCheckInDateRange(isoToDmy(ciIso)), tone: 'error'});
+      return;
+    }
     for (let i = 0; i < blocks.length; i++) {
       const blk = blocks[i];
       if (!blk.room) {
@@ -666,25 +672,34 @@ export const BookingForm: React.FC<BookingFormProps> = ({
               />
             </div>
 
-            {editingBooking && (
-              <div>
-                <label htmlFor="booking-status" className="block text-sm font-bold text-[#3A3A3A]">
-                  {t.statusLabel}
-                </label>
-                <select
-                  id="booking-status"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as BookingStatus)}
-                  className="mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
-                >
-                  <option value="Pending">{translateStatus('Pending', lang)}</option>
-                  <option value="Confirmed">{translateStatus('Confirmed', lang)}</option>
-                  <option value="Checked-in">{translateStatus('Checked-in', lang)}</option>
-                  <option value="Checked-out">{translateStatus('Checked-out', lang)}</option>
-                  <option value="Clean">{translateStatus('Clean', lang)}</option>
-                </select>
-              </div>
-            )}
+            {editingBooking && (() => {
+              const today = todayIso();
+              const canSelectCheckedIn =
+                Boolean(ciIso && coIso && ciIso <= today && today < coIso) ||
+                (editingBooking.status === 'Checked-in' && Boolean(ciIso && ciIso <= today));
+              return (
+                <div>
+                  <label htmlFor="booking-status" className="block text-sm font-bold text-[#3A3A3A]">
+                    {t.statusLabel}
+                  </label>
+                  <select
+                    id="booking-status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as BookingStatus)}
+                    className="mt-1 min-h-[46px] w-full rounded-xl border-2 border-[#D3D0C9] bg-white px-3 text-base text-[#222222] focus:border-[#B08D57] focus:outline-none"
+                  >
+                    <option value="Pending">{translateStatus('Pending', lang)}</option>
+                    <option value="Confirmed">{translateStatus('Confirmed', lang)}</option>
+                    <option value="Checked-in" disabled={!canSelectCheckedIn}>
+                      {translateStatus('Checked-in', lang)}
+                      {!canSelectCheckedIn && ciIso ? ` (${isoToDmy(ciIso)})` : ''}
+                    </option>
+                    <option value="Checked-out">{translateStatus('Checked-out', lang)}</option>
+                    <option value="Clean">{translateStatus('Clean', lang)}</option>
+                  </select>
+                </div>
+              );
+            })()}
           </div>
 
           <div>

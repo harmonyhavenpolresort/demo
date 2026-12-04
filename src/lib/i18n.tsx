@@ -131,6 +131,8 @@ export const TRANSLATIONS = {
     errChooseRoom: (idx: number) => `Please choose a room for Room ${idx}.`,
     errRoomOccupiedCannotBook: (roomNo: string) =>
       `Room ${roomNo} is occupied and cannot be booked for these dates. Change the dates or select another vacant room.`,
+    errCheckInDateRange: (ciDate: string) =>
+      `Check-in is only allowed from ${ciDate} (until before check-out). Update the Check-in date to today if the guest arrived early.`,
     errCouldNotSave: 'Could not save booking.',
 
     // Status display
@@ -152,6 +154,7 @@ export const TRANSLATIONS = {
     modalStatusAndId: 'Status / Booking ID',
     modalStatus: 'Status',
     checkInIsOn: (date: string) => `Check-in is on ${date}`,
+    checkOutPassed: 'Check-out date passed',
     tapAgainConfirm: 'Tap again to confirm',
     checkInBtn: 'Check in',
     checkOutBtn: 'Check out',
@@ -454,6 +457,8 @@ export const TRANSLATIONS = {
     errChooseRoom: (idx: number) => `အခန်း ${idx} အတွက် အခန်းနံပါတ် ရွေးပါ။`,
     errRoomOccupiedCannotBook: (roomNo: string) =>
       `ရွေးထားသောရက်များတွင် အခန်း ${roomNo} မအားပါသဖြင့် ဘိုကင်လုပ်၍မရပါ။ ရက်စွဲပြောင်းပါ သို့မဟုတ် အခြားအခန်းလွတ် ရွေးချယ်ပါ။`,
+    errCheckInDateRange: (ciDate: string) =>
+      `Check-in ကို ${ciDate} မှစ၍ (Check-out မတိုင်မီအထိ) သာ ဝင်ခွင့်ရှိပါသည်။ ဧည့်သည်စောရောက်ပါက Check-in ရက်စွဲကို ယနေ့ရက်သို့ အရင်ပြောင်းပါ။`,
     errCouldNotSave: 'ဘိုကင်သိမ်း၍မရပါ။',
 
     // Status display
@@ -475,6 +480,7 @@ export const TRANSLATIONS = {
     modalStatusAndId: 'အခြေအနေ / ဘိုကင် ID',
     modalStatus: 'အခြေအနေ',
     checkInIsOn: (date: string) => `Check-in ရက်မှာ ${date} ဖြစ်ပါသည်`,
+    checkOutPassed: 'Check-out ရက် ကျော်လွန်သွားပါပြီ',
     tapAgainConfirm: 'အတည်ပြုရန် ထပ်နှိပ်ပါ',
     checkInBtn: 'Check-in ဝင်မည်',
     checkOutBtn: 'Check-out ထွက်မည်',

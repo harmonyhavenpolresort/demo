@@ -39,7 +39,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const today = todayIso();
   const hasMultipleRooms = Array.isArray(booking.rooms) && booking.rooms.length > 1;
   const isPaid = booking.deposit === 'Paid';
-  const canCheckInFuture = isStaff || booking.ci <= today;
+  const isCheckInTooEarly = booking.ci > today;
+  const isCheckInExpired = today >= booking.co;
+  const canCheckInByDate = !isCheckInTooEarly && !isCheckInExpired;
 
   const runAction = async (step: 'checkin' | 'checkout' | 'clean' | 'cancelOne' | 'cancelAll') => {
     if (confirmStep !== step) {
@@ -175,17 +177,19 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           {canStatus && (booking.status === 'Pending' || booking.status === 'Confirmed') && (
             <button
               type="button"
-              disabled={busy || !canCheckInFuture}
+              disabled={busy || !canCheckInByDate}
               onClick={() => runAction('checkin')}
               className="col-span-2 flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#4C7A56] px-4 py-2.5 text-[15px] font-bold text-white hover:opacity-90 disabled:opacity-55"
             >
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               <span>
-                {!canCheckInFuture
+                {isCheckInTooEarly
                   ? t.checkInIsOn(isoToDmy(booking.ci))
-                  : confirmStep === 'checkin'
-                    ? t.tapAgainConfirm
-                    : t.checkInBtn}
+                  : isCheckInExpired
+                    ? t.checkOutPassed
+                    : confirmStep === 'checkin'
+                      ? t.tapAgainConfirm
+                      : t.checkInBtn}
               </span>
             </button>
           )}
