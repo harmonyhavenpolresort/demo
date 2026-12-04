@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {AlertTriangle, CalendarDays, HelpCircle, PlusCircle, WifiOff, X} from 'lucide-react';
+import {AndroidUpdateBanner} from './components/AndroidUpdateBanner';
 import {BookingForm} from './components/BookingForm';
 import {BookingModal} from './components/BookingModal';
 import {CalendarGrid} from './components/CalendarGrid';
@@ -8,6 +9,8 @@ import {LoginView} from './components/LoginView';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {QuickHelpModal} from './components/QuickHelpModal';
 import {useOnlineStatus} from './hooks/useOnlineStatus';
+import {isAndroidApkRuntime} from './lib/androidSyncBridge';
+import {checkForAndroidApkUpdate, type AndroidApkUpdateInfo} from './lib/apkUpdate';
 import {
   callAppsScriptBridge,
   fetchBookingsWithCache,
@@ -60,6 +63,8 @@ export default function App() {
   const [syncWarnings, setSyncWarnings] = useState<RejectedSyncItem[]>([]);
   const [setupOpen, setSetupOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [apkUpdate, setApkUpdate] = useState<AndroidApkUpdateInfo | null>(null);
+  const [dismissedApkUpdateKey, setDismissedApkUpdateKey] = useState<string | null>(null);
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
@@ -67,6 +72,8 @@ export default function App() {
 
   const isStaff = session?.role === 'staff';
   const isCalendarViewport = !booting && Boolean(session) && activeView === 'calendar';
+  const apkUpdateKey = apkUpdate ? `${apkUpdate.versionCode}:${apkUpdate.commit}` : null;
+  const handleCloseHelp = useCallback(() => setHelpOpen(false), []);
 
   const reloadLocalCache = useCallback(async () => {
     const [meta, localBookings, localQueue] = await Promise.all([
@@ -310,6 +317,42 @@ export default function App() {
     };
   }, [isOnline, session, runSilentAutoSync]);
 
+  // Check quietly for newer Android APK releases when online & logged in inside native APK
+  useEffect(() => {
+    if (!isOnline || !session || activeView === 'login' || !isAndroidApkRuntime()) {
+      return;
+    }
+
+    let cancelled = false;
+    let lastCheckedAt = 0;
+
+    const runCheck = async (force = false) => {
+      const nowMs = Date.now();
+      if (!force && nowMs - lastCheckedAt < 30 * 60 * 1000) return;
+      lastCheckedAt = nowMs;
+      const update = await checkForAndroidApkUpdate();
+      if (!cancelled) {
+        setApkUpdate(update);
+      }
+    };
+
+    void runCheck(true);
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void runCheck(false);
+      }
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [activeView, isOnline, session]);
+
   const handleLogout = async () => {
     await saveSession(null);
     await saveWorkspaceMeta({demoMode: false});
@@ -521,6 +564,18 @@ export default function App() {
         </div>
       )}
 
+      {/* Dismissible Android APK update banner (after login, only inside native APK when newer build exists) */}
+      {session &&
+        activeView !== 'login' &&
+        apkUpdate &&
+        apkUpdateKey &&
+        dismissedApkUpdateKey !== apkUpdateKey && (
+          <AndroidUpdateBanner
+            update={apkUpdate}
+            onDismiss={() => setDismissedApkUpdateKey(apkUpdateKey)}
+          />
+        )}
+
       {/* Conflict / rejection alert when an offline change cannot upload (e.g. room booked online by another staff) */}
       {syncWarnings.length > 0 && (
         <div className="shrink-0 border-b border-[#E5B8B5] bg-[#FCEBE9] px-4 py-2.5 text-xs text-[#7A2018]">
@@ -681,7 +736,7 @@ export default function App() {
       <QuickHelpModal
         open={helpOpen}
         isStaff={Boolean(isStaff)}
-        onClose={() => setHelpOpen(false)}
+        onClose={handleCloseHelp}
       />
     </div>
   );

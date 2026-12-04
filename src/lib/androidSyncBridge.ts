@@ -12,6 +12,15 @@ interface HarmonyAndroidBridgeApi {
   saveSyncState: (json: string) => void;
   isBackgroundSyncRunning: () => boolean;
   consumeBackgroundSyncResults: () => string;
+  getAppVersionInfo?: () => string;
+  openExternalUrl?: (url: string) => void;
+}
+
+export interface AndroidNativeVersionInfo {
+  versionCode: number;
+  versionName: string;
+  commit: string;
+  builtAtMs: number;
 }
 
 declare global {
@@ -22,6 +31,53 @@ declare global {
 
 export function hasAndroidSyncBridge(): boolean {
   return typeof window !== 'undefined' && typeof window.HarmonyAndroidBridge !== 'undefined';
+}
+
+export function isAndroidApkRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  return hasAndroidSyncBridge() || window.location.hostname === 'appassets.androidplatform.net';
+}
+
+export function getAndroidNativeVersionInfo(): AndroidNativeVersionInfo | null {
+  if (!hasAndroidSyncBridge()) return null;
+  try {
+    const raw = window.HarmonyAndroidBridge?.getAppVersionInfo?.();
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AndroidNativeVersionInfo>;
+    return {
+      versionCode: typeof parsed.versionCode === 'number' ? parsed.versionCode : 1,
+      versionName: typeof parsed.versionName === 'string' && parsed.versionName ? parsed.versionName : '1.0',
+      commit: typeof parsed.commit === 'string' ? parsed.commit : '',
+      builtAtMs: typeof parsed.builtAtMs === 'number' ? parsed.builtAtMs : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function openAndroidExternalUrl(url: string): boolean {
+  if (typeof window === 'undefined' || (!url.startsWith('https://') && !url.startsWith('http://'))) {
+    return false;
+  }
+  try {
+    if (window.HarmonyAndroidBridge?.openExternalUrl) {
+      window.HarmonyAndroidBridge.openExternalUrl(url);
+      return true;
+    }
+  } catch {
+    // fallback to WebView shouldOverrideUrlLoading
+  }
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isAndroidBackgroundSyncRunning(): boolean {

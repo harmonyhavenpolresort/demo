@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -50,16 +50,23 @@ export const QuickHelpModal: React.FC<QuickHelpModalProps> = ({
 }) => {
   const {lang, setLang, t} = useLanguage();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (open) {
+      setOpenIndex(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
-    setOpenIndex(null);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -113,6 +113,31 @@ class MainActivity : AppCompatActivity() {
                     .toString()
             }
         }
+
+        @JavascriptInterface
+        fun getAppVersionInfo(): String {
+            return JSONObject()
+                .put("versionCode", BuildConfig.VERSION_CODE)
+                .put("versionName", BuildConfig.VERSION_NAME)
+                .put("commit", BuildConfig.APP_COMMIT)
+                .put("builtAtMs", BuildConfig.APP_BUILT_AT_MS)
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun openExternalUrl(rawUrl: String) {
+            val trimmed = rawUrl.trim()
+            if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) {
+                return
+            }
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                appContext.startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

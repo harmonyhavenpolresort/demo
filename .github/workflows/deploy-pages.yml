@@ -29,10 +29,18 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
+      - name: Compute build metadata
+        id: build_meta
+        run: echo "built_at_ms=$(node -e 'console.log(Date.now())')" >> "$GITHUB_OUTPUT"
+
       - name: Build static PWA bundle for GitHub Pages
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_ANDROID_APK_URL: https://github.com/${{ github.repository }}/releases/download/latest-apk/HarmonyHaven-Android.apk
+          VITE_PAGES_VERSION_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/version.json
+          VITE_PAGES_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          VITE_APP_COMMIT: ${{ github.sha }}
+          VITE_APP_BUILT_AT_MS: ${{ steps.build_meta.outputs.built_at_ms }}
         run: npm run build
 
       - name: Upload Pages artifact

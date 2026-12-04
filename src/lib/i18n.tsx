@@ -182,6 +182,14 @@ export const TRANSLATIONS = {
     iosTipThen: 'then',
     iosTipAddHome: 'Add to Home Screen',
 
+    // Android APK Update Banner
+    apkUpdateTitle: (version: string) => `New Android update (v${version}) is available`,
+    apkUpdateBody:
+      'Thank you for using Harmony Haven! Tap Download Update to install the newest version. Do not uninstall the old app first so your saved login and offline bookings stay safe.',
+    apkUpdateDownloadBtn: 'Download Update',
+    apkUpdateOpenPageBtn: 'Open Webpage',
+    apkUpdateDismissAria: 'Dismiss update notice',
+
     // Connection Setup Modal
     setupTitle: 'One-Time Apps Script Connection',
     setupSubtitle: 'Once added, everything updates and uploads automatically in the background.',
@@ -497,6 +505,14 @@ export const TRANSLATIONS = {
     iosTipShare: 'Share',
     iosTipThen: 'ပြီးလျှင်',
     iosTipAddHome: 'Add to Home Screen',
+
+    // Android APK Update Banner
+    apkUpdateTitle: (version: string) => `Android အက်ပ် ဗားရှင်းအသစ် (v${version}) ရရှိနိုင်ပါပြီ`,
+    apkUpdateBody:
+      'Harmony Haven ကို အသုံးပြုသည့်အတွက် ကျေးဇူးတင်ပါသည်။ ဗားရှင်းအသစ်ရယူရန် ဒေါင်းလုဒ်ဆွဲ၍ ထည့်သွင်းပါ။ သိမ်းထားသော အကောင့်နှင့် အော့ဖ်လိုင်းဘိုကင်များ မပျောက်စေရန် အက်ပ်အဟောင်းကို အရင်မဖျက်ပါနှင့်။',
+    apkUpdateDownloadBtn: 'ဗားရှင်းအသစ် ဒေါင်းလုဒ်မည်',
+    apkUpdateOpenPageBtn: 'ဝက်ဘ်စာမျက်နှာ ဖွင့်မည်',
+    apkUpdateDismissAria: 'အပ်ဒိတ်သတိပေးချက် ပိတ်မည်',
 
     // Connection Setup Modal
     setupTitle: 'တစ်ကြိမ်သာ Apps Script ချိတ်ဆက်မှု',
