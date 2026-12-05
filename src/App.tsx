@@ -33,6 +33,7 @@ import {
   saveWorkspaceMeta,
   syncAndroidBridgeSnapshot,
 } from './lib/offlineDb';
+import {todayIso} from './lib/dateUtils';
 import {useLanguage} from './lib/i18n';
 import type {Booking, Room, SessionInfo} from './types/booking';
 
@@ -441,7 +442,7 @@ export default function App() {
   };
 
   const handleQuickBook = (roomNo: string, dateIso: string) => {
-    if (!isStaff) return;
+    if (!isStaff || dateIso < todayIso()) return;
     setEditingBooking(null);
     setPrefillRoom({roomNo, dateIso});
     setActiveView('form');

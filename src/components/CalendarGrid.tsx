@@ -229,13 +229,17 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     );
                     day += span;
                   } else {
+                    const canQuickBook = isStaff && dateIso >= today;
+                    const isPastDate = dateIso < today;
                     cells.push(
                       <td
                         key={`${room.no}-${day}`}
-                        onClick={isStaff ? () => onQuickBook(room.no, dateIso) : undefined}
-                        aria-label={isStaff ? `Book room ${room.no} on ${dateIso}` : undefined}
-                        className={`h-[50px] border-r border-r-[#DAD8D3] ${cellBottomBorderClass} bg-[#E6EBE1] [@media(max-height:520px)]:h-[40px] ${
-                          isStaff ? 'cursor-pointer active:bg-[#CFDAC8] hover:bg-[#DCE4D5]' : ''
+                        onClick={canQuickBook ? () => onQuickBook(room.no, dateIso) : undefined}
+                        aria-label={canQuickBook ? `Book room ${room.no} on ${dateIso}` : undefined}
+                        className={`h-[50px] border-r border-r-[#DAD8D3] ${cellBottomBorderClass} [@media(max-height:520px)]:h-[40px] ${
+                          isPastDate ? 'bg-[#ECEEE9]' : 'bg-[#E6EBE1]'
+                        } ${
+                          canQuickBook ? 'cursor-pointer active:bg-[#CFDAC8] hover:bg-[#DCE4D5]' : ''
                         }`}
                       />,
                     );

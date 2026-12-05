@@ -133,6 +133,7 @@ export const TRANSLATIONS = {
       `Room ${roomNo} is occupied and cannot be booked for these dates. Change the dates or select another vacant room.`,
     errCheckInDateRange: (ciDate: string) =>
       `Check-in is only allowed from ${ciDate} (until before check-out). Update the Check-in date to today if the guest arrived early.`,
+    errCheckInPastDate: 'New bookings can only be made for today or future dates.',
     errCouldNotSave: 'Could not save booking.',
 
     // Status display
@@ -459,6 +460,7 @@ export const TRANSLATIONS = {
       `ရွေးထားသောရက်များတွင် အခန်း ${roomNo} မအားပါသဖြင့် ဘိုကင်လုပ်၍မရပါ။ ရက်စွဲပြောင်းပါ သို့မဟုတ် အခြားအခန်းလွတ် ရွေးချယ်ပါ။`,
     errCheckInDateRange: (ciDate: string) =>
       `Check-in ကို ${ciDate} မှစ၍ (Check-out မတိုင်မီအထိ) သာ ဝင်ခွင့်ရှိပါသည်။ ဧည့်သည်စောရောက်ပါက Check-in ရက်စွဲကို ယနေ့ရက်သို့ အရင်ပြောင်းပါ။`,
+    errCheckInPastDate: 'ဘိုကင်အသစ်ကို ယနေ့ရက် သို့မဟုတ် နောက်ပိုင်းရက်များအတွက်သာ ပြုလုပ်နိုင်ပါသည်။',
     errCouldNotSave: 'ဘိုကင်သိမ်း၍မရပါ။',
 
     // Status display

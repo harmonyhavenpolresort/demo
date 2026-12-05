@@ -318,6 +318,10 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       return;
     }
     const today = todayIso();
+    if (!editingBooking && ciIso < today) {
+      setMessage({text: t.errCheckInPastDate, tone: 'error'});
+      return;
+    }
     const wasAlreadyCheckedIn = editingBooking?.status === 'Checked-in' && ciIso <= today;
     if (status === 'Checked-in' && !wasAlreadyCheckedIn && (ciIso > today || today >= coIso)) {
       setMessage({text: t.errCheckInDateRange(isoToDmy(ciIso)), tone: 'error'});
@@ -789,6 +793,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         initialMode={datePickerMode ?? 'in'}
         checkInIso={ciIso}
         checkOutIso={coIso}
+        minCheckInIso={editingBooking ? undefined : todayIso()}
         onChangeDates={handleApplyPickedDates}
         onClose={() => setDatePickerMode(null)}
       />

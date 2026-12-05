@@ -16,6 +16,7 @@ interface DatePickerModalProps {
   initialMode: 'in' | 'out';
   checkInIso: string;
   checkOutIso: string;
+  minCheckInIso?: string;
   onChangeDates: (nextCiIso: string, nextCoIso: string) => void;
   onClose: () => void;
 }
@@ -25,6 +26,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
   initialMode,
   checkInIso,
   checkOutIso,
+  minCheckInIso,
   onChangeDates,
   onClose,
 }) => {
@@ -91,6 +93,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
 
   const handleDayClick = (clickedIso: string) => {
     if (mode === 'in') {
+      if (minCheckInIso && clickedIso < minCheckInIso) return;
       const nextCi = clickedIso;
       const nextCo = !checkOutIso || checkOutIso <= nextCi ? addDaysIso(nextCi, 1) : checkOutIso;
       onChangeDates(nextCi, nextCo);
@@ -238,7 +241,9 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
               checkInIso && checkOutIso && cell.iso > checkInIso && cell.iso < checkOutIso,
             );
             const isToday = cell.iso === today;
-            const disabled = mode === 'out' && Boolean(checkInIso && cell.iso <= checkInIso);
+            const disabled =
+              (mode === 'out' && Boolean(checkInIso && cell.iso <= checkInIso)) ||
+              (mode === 'in' && Boolean(minCheckInIso && cell.iso < minCheckInIso));
 
             let cellClass =
               'border border-transparent bg-white text-[#222222] hover:bg-[#F2F1EE] active:bg-[#E4E1DA]';
