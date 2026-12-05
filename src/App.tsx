@@ -489,22 +489,22 @@ export default function App() {
     >
       {/* Harmony Haven Header matching Apps Script (#3A3A3A + #B08D57 gold bottom line) */}
       <header className="pt-safe sticky top-0 z-30 shrink-0 border-b-[3px] border-[#B08D57] bg-[#3A3A3A] text-white">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:flex-nowrap sm:gap-4 sm:px-6 [@media(max-height:520px)]:py-1.5">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-1.5 px-2.5 py-2 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-2.5 [@media(max-height:520px)]:py-1.5">
           <button
             type="button"
             onClick={() => setActiveView(session ? 'calendar' : 'login')}
-            className="flex items-center gap-2.5 text-left shrink-0 sm:gap-3"
+            className="flex items-center gap-2 text-left shrink-0 sm:gap-3"
           >
             <img
               src={LOGO_SRC}
               alt="Harmony Haven"
-              className="h-9 w-9 rounded-full border border-[#B08D57]/60 object-cover shrink-0 sm:h-11 sm:w-11"
+              className="h-8 w-8 rounded-full border border-[#B08D57]/60 object-cover shrink-0 sm:h-11 sm:w-11"
             />
             <div>
-              <div className="font-display text-sm leading-tight font-normal tracking-[0.14em] text-white sm:text-lg sm:tracking-[0.2em] whitespace-nowrap">
-                HARMONY HAVEN
+              <div className="font-display text-xs leading-tight font-normal tracking-[0.14em] text-white sm:text-lg sm:tracking-[0.2em] whitespace-nowrap">
+                {session ? 'HARMONY' : 'HARMONY HAVEN'}
               </div>
-              <div className="text-[10px] tracking-[0.16em] text-white/75 uppercase sm:text-[11px] sm:tracking-[0.22em]">
+              <div className="text-[9px] tracking-[0.14em] text-white/75 uppercase sm:text-[11px] sm:tracking-[0.22em]">
                 {t.brandSubtitle}
               </div>
             </div>
@@ -543,7 +543,7 @@ export default function App() {
             </nav>
           )}
 
-          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2.5">
+          <div className="flex items-center gap-1 shrink-0 sm:gap-2.5">
             <div
               role="group"
               aria-label="Language"
@@ -552,7 +552,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`min-h-[34px] px-2 text-[11px] font-bold transition-colors sm:px-2.5 sm:text-xs ${
+                className={`min-h-[32px] px-1.5 text-[11px] font-bold transition-colors sm:min-h-[34px] sm:px-2.5 sm:text-xs ${
                   lang === 'en' ? 'bg-[#B08D57] text-white' : 'text-white/75 hover:text-white'
                 }`}
               >
@@ -561,7 +561,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setLang('my')}
-                className={`min-h-[34px] px-2 text-[11px] font-bold transition-colors sm:px-2.5 sm:text-xs whitespace-nowrap ${
+                className={`min-h-[32px] px-1.5 text-[11px] font-bold transition-colors sm:min-h-[34px] sm:px-2.5 sm:text-xs whitespace-nowrap ${
                   lang === 'my' ? 'bg-[#B08D57] text-white' : 'text-white/75 hover:text-white'
                 }`}
               >
@@ -572,7 +572,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
-                className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-white/30 bg-[#2E2E2E] text-white/90 transition-colors hover:border-[#B08D57] hover:text-white sm:h-[38px] sm:w-[38px]"
+                className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-lg border border-white/30 bg-[#2E2E2E] text-white/90 transition-colors hover:border-[#B08D57] hover:text-white sm:h-[38px] sm:w-[38px]"
                 aria-label={t.helpAriaLabel}
                 title={t.helpTitle}
               >
@@ -588,7 +588,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex min-h-[36px] items-center rounded-md border border-white/55 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/10 whitespace-nowrap sm:px-3"
+                  className="inline-flex min-h-[32px] items-center rounded-md border border-white/55 px-2 py-1 text-[11px] font-medium text-white hover:bg-white/10 whitespace-nowrap sm:min-h-[36px] sm:px-3 sm:text-xs"
                 >
                   {t.logout}
                 </button>
@@ -728,13 +728,13 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveView('calendar')}
-            className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-xs ${
+            className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-1.5 text-xs font-bold [@media(max-height:520px)]:py-1 ${
               activeView === 'calendar'
                 ? 'border-[#B08D57] bg-[#F2F1EE] text-[#3A3A3A]'
                 : 'border-transparent bg-white text-[#8A8A8A]'
             }`}
           >
-            <CalendarDays className="mb-0.5 h-5 w-5 [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-4" aria-hidden="true" />
+            <CalendarDays className="mb-0.5 h-4 w-4" aria-hidden="true" />
             <span>{t.navCalendar}</span>
           </button>
 
@@ -746,13 +746,13 @@ export default function App() {
                 setPrefillRoom(null);
                 setActiveView('form');
               }}
-              className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-2 text-sm font-bold [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-xs ${
+              className={`flex flex-1 flex-col items-center justify-center border-t-[3px] py-1.5 text-xs font-bold [@media(max-height:520px)]:py-1 ${
                 activeView === 'form'
                   ? 'border-[#B08D57] bg-[#F2F1EE] text-[#3A3A3A]'
                   : 'border-transparent bg-white text-[#8A8A8A]'
               }`}
             >
-              <PlusCircle className="mb-0.5 h-5 w-5 [@media(max-height:520px)]:h-4 [@media(max-height:520px)]:w-4" aria-hidden="true" />
+              <PlusCircle className="mb-0.5 h-4 w-4" aria-hidden="true" />
               <span>{t.navNewBooking}</span>
             </button>
           )}

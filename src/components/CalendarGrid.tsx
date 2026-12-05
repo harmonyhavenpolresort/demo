@@ -59,93 +59,38 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   }, [year, month, today]);
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 py-2.5 sm:px-6 sm:py-4 [@media(max-height:520px)]:py-1.5">
-      {/* Simple Month Navigation Bar matching Apps Script */}
-      <div className="mb-2 flex shrink-0 items-center gap-2 [@media(max-height:520px)]:mb-1">
+    <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-2 pt-1.5 pb-1 sm:px-6 sm:pt-3 sm:pb-1.5 [@media(max-height:520px)]:py-1">
+      {/* Compact Month Navigation Bar */}
+      <div className="mb-1.5 flex shrink-0 items-center gap-1.5 sm:gap-2 [@media(max-height:520px)]:mb-1">
         <button
           type="button"
           onClick={() => onShiftMonth(-1)}
-          className="flex h-[46px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C] [@media(max-height:520px)]:h-[36px] [@media(max-height:520px)]:min-w-[44px]"
+          className="flex h-[36px] min-w-[40px] items-center justify-center rounded-lg bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C] sm:h-[40px] sm:min-w-[46px] sm:rounded-xl [@media(max-height:520px)]:h-[32px] [@media(max-height:520px)]:min-w-[38px]"
           aria-label={t.prevMonthAria}
         >
-          <ChevronLeft className="h-5 w-5" />
+          <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
         </button>
 
-        <h2 className="font-display flex-1 text-center text-xl font-bold text-[#3A3A3A] sm:text-2xl [@media(max-height:520px)]:text-base">
+        <h2 className="font-display flex-1 text-center text-base font-bold text-[#3A3A3A] sm:text-xl [@media(max-height:520px)]:text-sm">
           {MONTHS[month - 1]} {year}
         </h2>
 
         <button
           type="button"
           onClick={() => onShiftMonth(1)}
-          className="flex h-[46px] min-w-[52px] items-center justify-center rounded-xl bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C] [@media(max-height:520px)]:h-[36px] [@media(max-height:520px)]:min-w-[44px]"
+          className="flex h-[36px] min-w-[40px] items-center justify-center rounded-lg bg-[#3A3A3A] text-white transition-colors hover:bg-[#58585C] active:bg-[#58585C] sm:h-[40px] sm:min-w-[46px] sm:rounded-xl [@media(max-height:520px)]:h-[32px] [@media(max-height:520px)]:min-w-[38px]"
           aria-label={t.nextMonthAria}
         >
-          <ChevronRight className="h-5 w-5" />
+          <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </button>
 
         <button
           type="button"
           onClick={onGoToday}
-          className="h-[46px] min-w-[72px] shrink-0 rounded-xl border-2 border-[#3A3A3A] bg-white px-3 text-sm font-bold text-[#3A3A3A] transition-colors hover:bg-[#ECEAE5] whitespace-nowrap [@media(max-height:520px)]:h-[36px] [@media(max-height:520px)]:min-w-[60px] [@media(max-height:520px)]:text-xs"
+          className="h-[36px] min-w-[58px] shrink-0 rounded-lg border-2 border-[#3A3A3A] bg-white px-2.5 text-xs font-bold text-[#3A3A3A] transition-colors hover:bg-[#ECEAE5] whitespace-nowrap sm:h-[40px] sm:min-w-[68px] sm:rounded-xl sm:px-3 sm:text-sm [@media(max-height:520px)]:h-[32px] [@media(max-height:520px)]:min-w-[54px]"
         >
           {t.todayBtn}
         </button>
-      </div>
-
-      {/* Exact Legend matching Apps Script */}
-      <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-[#58585C] [@media(max-height:520px)]:mb-1 [@media(max-height:520px)]:gap-x-2.5 [@media(max-height:520px)]:text-[11px]">
-        {isStaff && showDeposit ? (
-          <>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B5483C]" />
-              <span>{t.legendDepositUnpaid}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#4C7A56]" />
-              <span>{t.legendDepositPaid}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <KeyRound className="h-3.5 w-3.5 text-[#2F6690]" aria-hidden="true" />
-              <span>{t.legendCheckedIn}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <DoorOpen className="h-3.5 w-3.5 text-[#6F6A60]" aria-hidden="true" />
-              <span>{t.legendCheckedOut}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5 text-[#B45A78]" aria-hidden="true" />
-              <span>{t.legendClean}</span>
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#2F6690]" />
-              <span>{t.legendBooked}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#4C7A56]" />
-              <span>{t.legendCheckedIn}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B5483C]" />
-              <span>{t.legendCheckedOut}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B45A78]" />
-              <span>{t.legendClean}</span>
-            </span>
-          </>
-        )}
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3.5 w-3.5 rounded-xs border border-[#CFCBC2] bg-[#E6EBE1]" />
-          <span>{isStaff ? t.legendVacantTap : t.legendVacant}</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3.5 w-3.5 rounded-xs border border-black/15 bg-[#B08D57]" />
-          <span>{t.legendToday}</span>
-        </span>
       </div>
 
       {/* Room Matrix Grid */}
